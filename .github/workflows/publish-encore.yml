@@ -6,7 +6,7 @@ name: Publish Encore
 # The trusted publisher on PyPI must name this repository: owner encorescience, repository
 # encore-protocol, workflow publish-encore.yml, environment pypi.
 #
-#   git tag encore-v0.2.0 && git push origin encore-v0.2.0
+#   git tag encore-v0.3.0 && git push origin encore-v0.3.0
 
 on:
   push:
