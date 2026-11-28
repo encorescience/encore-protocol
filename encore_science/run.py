@@ -229,8 +229,8 @@ class Run:
         git("config", "user.name", "encore", cwd=self.registry)
         git("config", "user.email", "encore@localhost", cwd=self.registry)
         git("add", "-A", "-f", cwd=self.registry)   # -f: the cache holds only the registry's own files
-        git("commit", "-q", "-m", f"encore-registry at {git('rev-parse', 'HEAD', cwd=source).strip()}",
-            cwd=self.registry)
+        registry_commit = git("rev-parse", "HEAD", cwd=source).strip()
+        git("commit", "-q", "-m", f"encore-registry at {registry_commit}", cwd=self.registry)
         # A registry from before the protocol had a repository of its own (2026-11-23) has no protocol.lock and
         # holds the protocol itself.
         lock = self.registry / "protocol.lock"
@@ -260,7 +260,10 @@ class Run:
         self.state = {"prepared": True, "dataset": d.__dict__, "folder": d.folder, "doi": doi, "title": title,
                       "key": self.paper_key(),
                       "mode": "full" if self.full else "quick", "model": self.model, "protocol": protocol, "protocol_ref": protocol_ref,
-                      "source": str(source), "started": now(), "roles": {}}
+                      "source": str(source), "registry_commit": registry_commit,
+                      # The record is of this file: the paper as it was given, by its hash (record.py).
+                      "paper_file": self.paper.name, "paper_sha256": sha256_file(self.paper),
+                      "started": now(), "roles": {}}
         self.save()
 
     def prune(self) -> None:
@@ -484,10 +487,21 @@ class Run:
             if self.proposals():
                 self.role("verifier-3")
                 self.role("author-revise-3")
+        from .record import write_record
         from .report import write_report
         self.state["finished"] = now()
         self.save()
-        return write_report(self.out, self.registry, self.state)
+        report = write_report(self.out, self.registry, self.state)
+        write_record(self.out, self.registry, self.state)   # after the report, whose hash it holds
+        return report
+
+
+def sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
 
 
 def now() -> str:

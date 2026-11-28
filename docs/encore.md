@@ -30,6 +30,10 @@ A quick check, the default, has three agents in turn: a reader writes the claims
 
 The run and its report go to `./encore-<name>-<date>/`, or `--out`. `report.md` there lists every claim with its outcome (reproduced, partially reproduced, not reproduced, or blocked) and every finding about the data, and points to the notebooks the author wrote. A failure to reproduce may be the agent's, not the paper's or the data's: read the notes and the notebooks before acting on one.
 
+`record.json`, beside the report, says the same in a form a program can read ([record.schema.json](../schemas/record.schema.json)). It names what was checked exactly: the paper file by its SHA-256, the dataset by its version or fingerprint, the protocol, the model and the version of Encore. It gives the count of each outcome, every claim's outcome, and every finding with an id that stays the same from one check to the next when the finding's words do.
+
+A check you run yourself is a personal run. Its record stays on your machine and is registered nowhere, so run it as often as you like while you fix the data and the paper. A personal run's record cannot be registered afterwards: a record an institution keeps is of a run that was registered when it started.
+
 If a run stops, for example when the account reaches a usage limit, run the same command again: it goes on from the role that stopped.
 
 ```
