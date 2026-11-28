@@ -111,7 +111,9 @@ def write_report(out: Path, registry: Path, state: dict) -> Path:
     if entry:
         lines.append(f"- The notebooks: `registry/entries/{entry}/`")
         lines.append(f"- The attempt record: `registry/attempts/{record['id']}.yaml`")
-    lines += [f"- What each agent did: `registry/transcripts/{key}/`", ""]
+    lines += [f"- What each agent did: `registry/transcripts/{key}/`",
+              "- This report in a form a program can read, with the hashes of the paper file and of the dataset: "
+              "`record.json`", ""]
     path = out / "report.md"
     path.write_text("\n".join(lines))
     return path

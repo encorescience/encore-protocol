@@ -1,0 +1,152 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The record of one Encore check",
+  "description": "What `encore check` writes as record.json beside report.md: which paper file and which dataset were checked, with which protocol, model and tool, what came of each claim, and what the run found. A personal run's record stays on the machine it ran on and is never registered afterwards; a registered run is registered when it starts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "run", "registration", "tool", "protocol", "registry", "model", "paper", "dataset", "code",
+               "attempt", "outcomes", "claims", "findings", "files"],
+  "properties": {
+    "schema": {"const": "encore-record/1"},
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "mode", "started", "finished", "roles"],
+      "properties": {
+        "kind": {
+          "description": "`personal`: run by someone for themselves, registered nowhere. `registered`: registered with a ledger when it started.",
+          "enum": ["personal", "registered"]
+        },
+        "mode": {"description": "`full` adds the verification rounds.", "enum": ["quick", "full"]},
+        "started": {"type": ["string", "null"]},
+        "finished": {"type": ["string", "null"]},
+        "roles": {
+          "description": "The agents of the run, in the order they ran.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["role", "status"],
+            "properties": {
+              "role": {"type": "string"},
+              "status": {"type": ["string", "null"]},
+              "started": {"type": ["string", "null"]},
+              "finished": {"type": ["string", "null"]}
+            }
+          }
+        }
+      }
+    },
+    "registration": {
+      "description": "Null for a personal run. For a registered run: what the ledger that registered it states about it.",
+      "type": ["object", "null"]
+    },
+    "tool": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version"],
+      "properties": {"name": {"const": "encore-science"}, "version": {"type": "string"}}
+    },
+    "protocol": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "ref"],
+      "properties": {
+        "version": {"description": "The version docs/protocol.md states.", "type": "string"},
+        "ref": {"description": "The tag or commit of encore-protocol the registry's protocol.lock names.", "type": ["string", "null"]}
+      }
+    },
+    "registry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["commit"],
+      "properties": {"commit": {"description": "The commit of encore-registry the run copied.", "type": ["string", "null"]}}
+    },
+    "model": {"type": "string"},
+    "paper": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["doi", "title", "file", "sha256"],
+      "properties": {
+        "doi": {"type": "string"},
+        "title": {"type": "string"},
+        "file": {"description": "The name of the file given with --paper.", "type": ["string", "null"]},
+        "sha256": {"description": "The SHA-256 of that file's bytes: the record is of this version of the paper.", "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"}
+      }
+    },
+    "dataset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["archive", "id", "location", "version", "fingerprint"],
+      "properties": {
+        "archive": {"type": ["string", "null"]},
+        "id": {"type": ["string", "null"]},
+        "location": {"description": "The directory or URL; for an archive, the dataset's key.", "type": "string"},
+        "version": {"description": "For a dataset in an archive: the version checked, or draft.", "type": ["string", "null"]},
+        "fingerprint": {"description": "For a directory or URL: a hash that stands in for a version.", "type": ["string", "null"]}
+      }
+    },
+    "code": {
+      "description": "The analysis code the check was given, each with its commit or hash. Empty when none was given.",
+      "type": "array",
+      "items": {"type": "object"}
+    },
+    "attempt": {"description": "The id of the attempt record the outcomes and findings are from; null when the author wrote none.", "type": ["string", "null"]},
+    "outcomes": {
+      "description": "The number of claims with each outcome.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reproduced", "partially_reproduced", "not_reproduced", "blocked"],
+      "properties": {
+        "reproduced": {"type": "integer", "minimum": 0},
+        "partially_reproduced": {"type": "integer", "minimum": 0},
+        "not_reproduced": {"type": "integer", "minimum": 0},
+        "blocked": {"type": "integer", "minimum": 0}
+      }
+    },
+    "claims": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "outcome", "blocked_by"],
+        "properties": {
+          "id": {"type": "string"},
+          "outcome": {"enum": ["reproduced", "partially_reproduced", "not_reproduced", "blocked"]},
+          "blocked_by": {"type": ["string", "null"]}
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "kind", "about", "severity", "statement", "response"],
+        "properties": {
+          "id": {"description": "From the finding's kind and words, so that it is the same in a later record that states the same finding.", "type": "string", "pattern": "^f-[0-9a-f]{12}$"},
+          "kind": {"type": "string"},
+          "about": {"description": "`data`: the dataset's files or metadata. `paper`: the paper, its methods or its published code.", "enum": ["data", "paper"]},
+          "severity": {"type": ["string", "null"]},
+          "statement": {"type": "string", "minLength": 1},
+          "response": {
+            "description": "What the lab did about the finding; null until it says.",
+            "type": ["object", "null"],
+            "additionalProperties": false,
+            "required": ["status", "reason"],
+            "properties": {
+              "status": {"description": "`fixed`: the data, the paper or the code was changed. `disputed`: the lab holds the finding is wrong. `accepted`: the finding stands and nothing was changed.", "enum": ["fixed", "disputed", "accepted"]},
+              "reason": {"type": "string", "minLength": 1},
+              "date": {"type": "string"}
+            }
+          }
+        }
+      }
+    },
+    "files": {
+      "description": "The SHA-256 of the run's report, claims file and attempt record, by path within the run's directory.",
+      "type": "object",
+      "additionalProperties": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+    }
+  }
+}

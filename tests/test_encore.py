@@ -16,7 +16,7 @@ sys.path.insert(0, str(REPO / "tools"))
 import agent_run  # noqa: E402
 import datasets  # noqa: E402
 import entry  # noqa: E402
-from encore_science import report, run  # noqa: E402
+from encore_science import record, report, run  # noqa: E402
 
 
 def test_a_directory_or_url_gets_a_plain_id():
@@ -113,6 +113,80 @@ def test_the_report_counts_outcomes_and_lists_findings(tmp_path):
     text = report.write_report(tmp_path, reg, state).read_text()
     assert "## Claims: 1 blocked" in text and "blocked (data missing)" in text
     assert "The trials table is missing." in text and "quick run" in text
+
+
+def _finished_run(out):
+    reg = out / "registry"
+    (reg / "attempts").mkdir(parents=True)
+    (reg / "claims").mkdir()
+    (reg / "claims" / "smith-2024.yaml").write_text("claims:\n- id: rate\n  statement: Rates rose.\n- id: tuning\n"
+                                                    "  statement: Cells are tuned.\n")
+    (reg / "attempts" / "smith-2024-01.yaml").write_text(
+        "id: smith-2024-01\nentry: smith-2024\noutcomes:\n"
+        "- claim: rate\n  outcome: blocked\n  blocked_by: data_missing\n- claim: tuning\n  outcome: reproduced\n"
+        "findings:\n- kind: data_missing\n  statement: The trials table is missing.\n"
+        "- kind: code_mismatch\n  statement: The code uses a 2 s window, the Methods 1 s.\n"
+        "- kind: other\n  about: paper\n  severity: minor\n  statement: Figure 2 has no n.\n")
+    paper = out / "paper.pdf"
+    paper.write_bytes(b"%PDF the paper as given")
+    state = {"folder": "local-x", "key": "smith-2024", "title": "Smith 2024", "doi": "10.1/x", "mode": "quick",
+             "model": "m", "protocol": "pilot-15", "protocol_ref": "v0.1.8", "registry_commit": "abc123",
+             "started": "2026-11-28T10:00:00-05:00", "finished": "2026-11-28T12:00:00-05:00",
+             "paper_file": paper.name, "paper_sha256": run.sha256_file(paper),
+             "dataset": {"archive": "local", "id": "x", "location": "/d", "fingerprint": "files-1", "version": ""},
+             "roles": {"claims": {"status": "success", "started": "a", "finished": "b"},
+                       "author": {"status": "success"}}}
+    return reg, state, paper
+
+
+def test_the_record_names_what_was_checked_and_what_came_of_it(tmp_path):
+    import hashlib
+
+    import jsonschema
+
+    reg, state, paper = _finished_run(tmp_path)
+    report.write_report(tmp_path, reg, state)
+    rec = json.loads(record.write_record(tmp_path, reg, state).read_text())
+    jsonschema.validate(rec, json.loads((REPO / "schemas" / "record.schema.json").read_text()))
+    assert rec["paper"] == {"doi": "10.1/x", "title": "Smith 2024", "file": "paper.pdf",
+                            "sha256": hashlib.sha256(paper.read_bytes()).hexdigest()}
+    assert rec["dataset"]["fingerprint"] == "files-1" and rec["dataset"]["version"] is None
+    assert rec["protocol"] == {"version": "pilot-15", "ref": "v0.1.8"} and rec["registry"] == {"commit": "abc123"}
+    assert rec["outcomes"] == {"reproduced": 1, "partially_reproduced": 0, "not_reproduced": 0, "blocked": 1}
+    assert rec["claims"][0] == {"id": "rate", "outcome": "blocked", "blocked_by": "data_missing"}
+    assert [(f["kind"], f["about"], f["severity"]) for f in rec["findings"]] == [
+        ("data_missing", "data", None), ("code_mismatch", "paper", None), ("other", "paper", "minor")]
+    assert all(f["response"] is None for f in rec["findings"])
+    assert rec["files"]["report.md"] == hashlib.sha256((tmp_path / "report.md").read_bytes()).hexdigest()
+    assert set(rec["files"]) == {"report.md", "registry/claims/smith-2024.yaml", "registry/attempts/smith-2024-01.yaml"}
+    assert "record.json" in (tmp_path / "report.md").read_text()
+
+
+def test_a_record_is_of_a_personal_run_that_is_registered_nowhere(tmp_path):
+    reg, state, _ = _finished_run(tmp_path)
+    rec = record.record_of(tmp_path, reg, state)
+    assert rec["run"]["kind"] == "personal" and rec["registration"] is None
+    assert [r["role"] for r in rec["run"]["roles"]] == ["claims", "author"]
+
+
+def test_a_finding_keeps_its_id_when_its_words_do(tmp_path):
+    reg, state, _ = _finished_run(tmp_path)
+    before = {f["statement"]: f["id"] for f in record.record_of(tmp_path, reg, state)["findings"]}
+    path = reg / "attempts" / "smith-2024-01.yaml"
+    lines = path.read_text().split("findings:\n")
+    path.write_text(lines[0] + "findings:\n- kind: other\n  about: data\n  statement: A new one.\n" + lines[1])
+    after = {f["statement"]: f["id"] for f in record.record_of(tmp_path, reg, state)["findings"]}
+    assert all(after[s] == i for s, i in before.items()) and len(set(after.values())) == 4
+    assert record.finding_id("other", "Two  spaces\nand a line") == record.finding_id("other", "Two spaces and a line")
+
+
+def test_a_run_from_an_earlier_version_hashes_the_pdf_it_copied(tmp_path):
+    reg, state, paper = _finished_run(tmp_path)
+    del state["paper_sha256"], state["paper_file"]
+    assert record.record_of(tmp_path, reg, state)["paper"]["sha256"] is None
+    (reg / "paper").mkdir()
+    shutil.copy(paper, reg / "paper" / "10.1-x.pdf")
+    assert record.record_of(tmp_path, reg, state)["paper"]["sha256"] == run.sha256_file(paper)
 
 
 def test_macos_metadata_files_beside_the_claims_and_attempts_are_skipped(tmp_path):
