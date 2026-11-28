@@ -102,6 +102,26 @@ def test_a_zenodo_record_is_named_by_its_page_or_doi_or_another_version_of_its_d
     assert not other["checks"]["names_this"] and other["checks"]["names_others"] == ["Zenodo:123456"]
 
 
+def test_a_physionet_project_is_named_by_its_page_or_a_doi_and_not_by_a_word_that_spells_its_slug():
+    # tools/paper_match.py: a slug can be an ordinary word (PHYSIONET:plantar), so only a link to the project or a
+    # DOI of the project or of one of its versions names it.
+    assert pm.archives_named("Data: https://physionet.org/content/sleep-accel/1.0.0/, doi:10.13026/HMHS-PY35; "
+                             "see also https://www.physionet.org/physiobank/database/gaitpdb/ and "
+                             "https://physionet.org/files/osv/1.0.0/RECORDS and 10.13026/C2NC7F.") \
+        == ["PhysioNet:sleep-accel", "PhysioNet:gaitpdb", "PhysioNet:osv", "PhysioNet:doi:10.13026/hmhs-py35",
+            "PhysioNet:doi:10.13026/c2nc7f"]
+    plantar = {"archive": "physionet", "id": "plantar", "key": "physionet:plantar", "folder": "physionet-plantar",
+               "name": "A project", "papers": [], "version_dois": ["10.13026/c2pd4p", "10.13026/aaaa-bbbb"]}
+    by_page = pm.check(plantar, paper("10.1/a", relation="given"), text("Data: physionet.org/content/plantar/1.0.0/."))
+    assert by_page["checks"]["names_this"] and by_page["verdict"] == "primary"
+    by_doi = pm.check(plantar, paper("10.1/a", relation="given"), text("Data: https://doi.org/10.13026/C2PD4P."))
+    assert by_doi["checks"]["names_this"] and by_doi["checks"]["names_others"] == []
+    by_chance = pm.check(plantar, paper("10.1/a", relation="given"), text("We measured plantar pressure."))
+    assert not by_chance["checks"]["names_this"] and "verdict" not in by_chance
+    other = pm.check(plantar, paper("10.1/a", relation="given"), text("Data: https://physionet.org/content/mitdb/."))
+    assert not other["checks"]["names_this"] and other["checks"]["names_others"] == ["PhysioNet:mitdb"]
+
+
 def test_a_paper_whose_text_does_not_carry_its_title_is_left_for_the_agent():
     # A mistyped DOI: the text is another paper.
     row = pm.check(target([]), paper("10.1/a"), "Energy complexity of convolutional neural networks\n\nNo data.")
