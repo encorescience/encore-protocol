@@ -213,7 +213,7 @@ def check(entry_dir: Path) -> Report:
             if name and not name.startswith("#") and name not in pinned:
                 report.error(rel / "requirements.lock.txt", f"{name} is required but not locked; re-run lock")
 
-    # Datasets are related as <archive>:<id>/<version> (docs/archives.md); papers as doi:, entries as entry:.
+    # Datasets are related as <archive>:<id>/<version> (docs/archives/<archive>.md); papers as doi:, entries as entry:.
     used = [r["id"].split(":", 1)[1].partition("/")
             for r in entry.get("related", []) if not r["id"].startswith(("doi:", "entry:"))]
     archives = {r["id"].split(":", 1)[1].partition("/")[0]: r["id"].split(":", 1)[0]

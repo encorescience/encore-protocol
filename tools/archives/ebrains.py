@@ -5,7 +5,7 @@ from . import Archive
 ARCHIVE = Archive(
     key="ebrains", label="EBRAINS", name="EBRAINS", url="https://doi.org/10.25493/{id}", case="upper",
     access=("Read the files anonymously through the EBRAINS data proxy "
-            "(https://data-proxy.ebrains.eu/api/v1/public/datasets/{kg_id}/<file>), as docs/archives.md says "
-            "under \"EBRAINS\": stream each file into memory with fsspec; do not download them to disk."),
+            "(https://data-proxy.ebrains.eu/api/v1/public/datasets/{kg_id}/<file>), as "
+            "docs/archives/ebrains.md says: stream each file into memory with fsspec; do not download them to disk."),
     list="ebrains.json", hosts=("*.ebrains.eu", "*.cscs.ch"),
 )

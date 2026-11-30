@@ -10,9 +10,10 @@ from pathlib import Path
 
 import pytest
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools"))
 
+import datasets  # noqa: E402
 from archives import dryad  # noqa: E402
 
 NEW, OLD = b"a file Dryad lists with a SHA-256", b"a 2019 file Dryad lists with an MD5 only"
@@ -65,3 +66,12 @@ def test_the_file_list_is_not_read_when_every_file_has_a_sha256(monkeypatch, tmp
     listed = _dryad(monkeypatch)
     dryad.stage(_target(old_sha256=hashlib.sha256(OLD).hexdigest()), tmp_path)
     assert listed == []
+
+
+def test_a_dryad_dataset_is_named_by_its_doi_and_pinned_by_its_version_id():
+    key = datasets.parse("DRYAD:BVQ83BKK9")
+    found = next(t for t in datasets.targets() if t["key"] == key)
+    assert key == "dryad:bvq83bkk9" and found["folder"] == "dryad-bvq83bkk9"
+    assert datasets.label(key) == "DRYAD:bvq83bkk9" and datasets.parse("dryad-bvq83bkk9") == key
+    assert found["doi"] == "10.5061/dryad.bvq83bkk9"
+    assert f'/versions/{found["published_version"]}/files' in datasets.access(key)

@@ -61,67 +61,6 @@ def test_a_paper_that_names_another_dataset_is_left_for_the_agent():
     assert "verdict" not in row
 
 
-def test_a_sparc_dataset_is_named_by_its_page_or_any_version_doi_and_not_by_a_bare_number():
-    # tools/paper_match.py: SPARC ids are short numbers, which any paper holds by chance; a paper names the dataset
-    # by its page on sparc.science or the DOI of any of its versions.
-    assert pm.archives_named("Data: https://sparc.science/datasets/206 and doi:10.26275/LG3C-1KJF.") \
-        == ["SPARC:206", "SPARC:doi:10.26275/lg3c-1kjf"]
-    sparc = {"archive": "sparc", "id": "60", "key": "sparc:60", "folder": "sparc-60", "name": "A dataset",
-             "papers": [], "version_dois": ["10.26275/lg3c-1kjf", "10.26275/naiu-etls"]}
-    old_doi = pm.check(sparc, paper("10.1/a", relation="Describes"), text("Data: 10.26275/naiu-etls (version 1)."))
-    assert old_doi["checks"]["names_this"] and old_doi["verdict"] == "primary"
-    by_chance = pm.check(sparc, paper("10.1/a", relation="Describes"), text("We recorded from 60 rats."))
-    assert not by_chance["checks"]["names_this"] and "verdict" not in by_chance
-    other = pm.check(sparc, paper("10.1/a", relation="Describes"), text("Data: https://sparc.science/datasets/61."))
-    assert other["checks"]["names_others"] == ["SPARC:61"] and "verdict" not in other
-
-
-def test_an_osf_project_is_named_by_its_page_or_doi_and_not_by_a_word_that_spells_its_guid():
-    # tools/paper_match.py: an OSF GUID is five letters and digits, which an ordinary word can spell; a paper names
-    # the project by its page on osf.io or its DOI. A preprint's DOI on OSF (PsyArXiv's) names the preprint.
-    assert pm.archives_named("Data: https://osf.io/AbCdE/ and 10.17605/OSF.IO/XYZ23; preprint 10.31234/osf.io/pre12; "
-                             "see https://osf.io/preprints/psyarxiv/pre12.") == ["OSF:abcde", "OSF:xyz23"]
-    osf = {"archive": "osf", "id": "stage", "key": "osf:stage", "folder": "osf-stage", "name": "A project",
-           "papers": []}
-    linked = pm.check(osf, paper("10.1/a", relation="Describes"), text("Data: https://osf.io/stage/."))
-    assert linked["checks"]["names_this"] and linked["verdict"] == "primary"
-    by_chance = pm.check(osf, paper("10.1/a", relation="Describes"), text("At this stage, mice were trained."))
-    assert not by_chance["checks"]["names_this"] and "verdict" not in by_chance
-
-
-def test_a_zenodo_record_is_named_by_its_page_or_doi_or_another_version_of_its_deposit():
-    # tools/paper_match.py: a paper may cite the concept DOI, or a version other than the one pinned.
-    assert pm.archives_named("Data: https://zenodo.org/records/3924718 and doi:10.5281/zenodo.17624449; "
-                             "code at https://zenodo.org/record/555.") == ["Zenodo:3924718", "Zenodo:17624449",
-                                                                           "Zenodo:555"]
-    zenodo = {"archive": "zenodo", "id": "3924718", "key": "zenodo:3924718", "folder": "zenodo-3924718",
-              "name": "A deposit", "papers": [], "concept_id": "3924717", "version_ids": ["3924718", "4000001"]}
-    by_concept = pm.check(zenodo, paper("10.1/a", relation="Describes"), text("Data: 10.5281/zenodo.3924717."))
-    assert by_concept["checks"]["names_this"] and by_concept["checks"]["names_others"] == []
-    other = pm.check(zenodo, paper("10.1/a", relation="Describes"), text("Data: 10.5281/zenodo.123456."))
-    assert not other["checks"]["names_this"] and other["checks"]["names_others"] == ["Zenodo:123456"]
-
-
-def test_a_physionet_project_is_named_by_its_page_or_a_doi_and_not_by_a_word_that_spells_its_slug():
-    # tools/paper_match.py: a slug can be an ordinary word (PHYSIONET:plantar), so only a link to the project or a
-    # DOI of the project or of one of its versions names it.
-    assert pm.archives_named("Data: https://physionet.org/content/sleep-accel/1.0.0/, doi:10.13026/HMHS-PY35; "
-                             "see also https://www.physionet.org/physiobank/database/gaitpdb/ and "
-                             "https://physionet.org/files/osv/1.0.0/RECORDS and 10.13026/C2NC7F.") \
-        == ["PhysioNet:sleep-accel", "PhysioNet:gaitpdb", "PhysioNet:osv", "PhysioNet:doi:10.13026/hmhs-py35",
-            "PhysioNet:doi:10.13026/c2nc7f"]
-    plantar = {"archive": "physionet", "id": "plantar", "key": "physionet:plantar", "folder": "physionet-plantar",
-               "name": "A project", "papers": [], "version_dois": ["10.13026/c2pd4p", "10.13026/aaaa-bbbb"]}
-    by_page = pm.check(plantar, paper("10.1/a", relation="given"), text("Data: physionet.org/content/plantar/1.0.0/."))
-    assert by_page["checks"]["names_this"] and by_page["verdict"] == "primary"
-    by_doi = pm.check(plantar, paper("10.1/a", relation="given"), text("Data: https://doi.org/10.13026/C2PD4P."))
-    assert by_doi["checks"]["names_this"] and by_doi["checks"]["names_others"] == []
-    by_chance = pm.check(plantar, paper("10.1/a", relation="given"), text("We measured plantar pressure."))
-    assert not by_chance["checks"]["names_this"] and "verdict" not in by_chance
-    other = pm.check(plantar, paper("10.1/a", relation="given"), text("Data: https://physionet.org/content/mitdb/."))
-    assert not other["checks"]["names_this"] and other["checks"]["names_others"] == ["PhysioNet:mitdb"]
-
-
 def test_a_paper_whose_text_does_not_carry_its_title_is_left_for_the_agent():
     # A mistyped DOI: the text is another paper.
     row = pm.check(target([]), paper("10.1/a"), "Energy complexity of convolutional neural networks\n\nNo data.")
