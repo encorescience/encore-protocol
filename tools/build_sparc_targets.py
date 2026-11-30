@@ -15,8 +15,7 @@ dataset has a README, which SPARC Data Structure folders and sheets it has, and 
 A paper's data can be in several datasets. Unless --only is given, the builder also adds every other SPARC dataset
 that names one of the list's papers, so that the paper is tested on all of them.
 
-A dataset is named by its id (SPARC:206, folder sparc-206). Reading the files needs no account (docs/archives.md,
-"SPARC").
+A dataset is named by its id (SPARC:206, folder sparc-206). Reading the files needs no account (docs/archives/sparc.md).
 """
 
 from __future__ import annotations

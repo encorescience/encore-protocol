@@ -12,7 +12,7 @@ pins the latest.
 
 Only open-access projects become targets. The builder refuses a project whose access policy is not "Open"
 (restricted, credentialed or contributor-review), or that has a data use agreement to sign, because reading it
-takes an account, training or a signature that an agent's commands cannot hold (docs/archives.md, "PhysioNet").
+takes an account, training or a signature that an agent's commands cannot hold (docs/archives/physionet.md).
 
 For each, the builder reads PhysioNet's list of published projects (one request, no account): the title, abstract,
 license, topics, access policy, and the DOI of every version. A published version's files do not change, so the

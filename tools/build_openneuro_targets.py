@@ -16,7 +16,7 @@ need to know before reading the data: the BIDS validator's errors, whether there
 there are derivatives.
 
 A dataset is named by its accession number (OPENNEURO:ds002778, folder openneuro-ds002778). Reading the files
-needs no account (docs/archives.md, "OpenNeuro").
+needs no account (docs/archives/openneuro.md).
 """
 
 from __future__ import annotations

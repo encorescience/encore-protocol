@@ -9,7 +9,7 @@ and lists its files with their sizes, types and SHA-256 digests. The papers are 
 reading the data: whether the dataset has a README, which file formats it holds, and the code it links to.
 
 A dataset is named by its DOI's suffix without the "dryad." prefix (10.5061/dryad.bvq83bkk9 is DRYAD:bvq83bkk9,
-folder dryad-bvq83bkk9); Dryad DOIs ignore case. Reading the files needs an API token (docs/archives.md, "Dryad").
+folder dryad-bvq83bkk9); Dryad DOIs ignore case. Reading the files needs an API token (docs/archives/dryad.md).
 """
 
 from __future__ import annotations

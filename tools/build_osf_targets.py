@@ -17,7 +17,7 @@ article DOI, and the preprints that name the project as their supplemental mater
 each preprint was published as, titled from Crossref.
 
 A dataset is named by its GUID (OSF:qpc2d, folder osf-qpc2d); GUIDs ignore case. Reading the files needs no
-account (docs/archives.md, "OSF").
+account (docs/archives/osf.md).
 """
 
 from __future__ import annotations

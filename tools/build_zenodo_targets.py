@@ -17,7 +17,7 @@ isDocumentedBy that are not GitHub
 repositories or other Zenodo records, titled from Crossref; GitHub repositories go under code.
 
 A dataset is named by its record id (ZENODO:3924718, folder zenodo-3924718). Reading the files needs no account
-(docs/archives.md, "Zenodo").
+(docs/archives/zenodo.md).
 """
 
 from __future__ import annotations

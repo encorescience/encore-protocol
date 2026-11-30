@@ -13,7 +13,7 @@ an agent will need to know before reading the data: whether the item has a READM
 whether it is a dataset at all (Figshare's item type).
 
 A dataset is named by its article id (FIGSHARE:24949470, folder figshare-24949470). Reading the files needs no
-account (docs/archives.md, "Figshare").
+account (docs/archives/figshare.md).
 """
 
 from __future__ import annotations
