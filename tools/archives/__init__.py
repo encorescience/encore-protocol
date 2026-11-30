@@ -51,7 +51,7 @@ class Archive:
     list: str           # the target list in targets/
     case: str = ""      # "upper" or "lower" when identifiers ignore case: keyed in lower case, shown in this one
     hosts: tuple[str, ...] = ()      # the hosts an agent's commands may reach to read it (encore check's sandbox)
-    builder: str = ""   # the script that builds the target list, when it is not written by hand
+    builder: str = ""   # the script that builds the target list (tools/build_<key>_targets.py), if any
     secrets: tuple[str, ...] = ()    # the environment variables stage() needs; the workflows pass them
     stage: Callable[[dict, Path], Path] | None = field(default=None, compare=False)
     # stage(target, root) puts the files of the target's pinned version under root/<archive>/<id>/<version>/,

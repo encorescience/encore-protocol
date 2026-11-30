@@ -41,6 +41,7 @@ def test_an_archive_says_what_an_agent_may_reach_and_what_staging_takes(key):
     archive = ALL[key]
     assert archive.hosts, f"{key}: no hosts for an agent to reach"
     assert bool(archive.stage) == bool(archive.secrets), f"{key}: stage() and secrets go together"
+    assert not archive.builder or (REPO / archive.builder).is_file(), f"{key}: no {archive.builder}"
 
 
 @pytest.mark.parametrize("key", ARCHIVES)

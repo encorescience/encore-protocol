@@ -55,15 +55,21 @@ two archives can be added at once without touching the same file.
    to the staging steps of `attempt.yml` and `check.yml`, and to the
    repository's secrets. The access sentence then points agents to the staged
    directory.
-4. Write its target list in `targets/`, by hand or with a builder named in the
-   module (`builder`). Each target needs an `id`, a `name` and its `papers`
-   (DOI, title, whether a preprint), as in `targets/dandisets.json`, and
-   whatever field pins a version (`published_version`).
+4. Write the builder of its target list, `tools/build_<key>_targets.py`, and
+   name it in the module (`builder`), or write the list by hand. The builder
+   is part of the protocol, beside the adapter whose fields it writes; laid
+   over the registry, it writes the list to the registry's `targets/`, where
+   the list itself is kept. Each target needs an `id`, a `name` and its
+   `papers` (DOI, title, whether a preprint), as in `targets/dandisets.json`,
+   and whatever field pins a version (`published_version`). DANDI's list is
+   the exception: the registry's own `tools/build_targets.py` rebuilds it
+   every day.
 5. Write its page, `docs/archives/<key>.md`, as for DANDI: what a dataset and
    a version are, how to pin one, how to read files without downloading them,
    and how an entry names it.
 6. Write its tests, `tests/archives/test_<key>.py`: how a dataset is named and
-   read, what its targets hold, and how a paper names it.
+   read, what its targets hold, how a paper names it, and what its builder
+   writes, without the network.
    `tests/archives/test_adapters.py` checks every adapter has a page and tests.
 7. Give attempts on it the archive's name in their `dataset` block (`archive`,
    `id`, `version`, and `doi` or `modified`), and give entries a relation
