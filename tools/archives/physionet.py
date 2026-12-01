@@ -1,5 +1,5 @@
 """PhysioNet (physionet.org), physiological signals and clinical data from the MIT Laboratory for Computational
-Physiology: docs/archives.md, "PhysioNet".
+Physiology: docs/archives/physionet.md.
 
 A dataset is a published PhysioNet project, named by its slug (https://physionet.org/content/sleep-accel/1.0.0/ is
 PHYSIONET:sleep-accel, folder physionet-sleep-accel). A project is published in numbered versions (1.0.0), each
@@ -14,12 +14,20 @@ stage them: tools/build_physionet_targets.py refuses them. So agents read the fi
 secrets.
 """
 
-from . import Archive
+from . import Archive, Name
 
 ARCHIVE = Archive(
+    # physionet.org/content/<slug>/ and /files/<slug>/, and the older /physiobank/database/<slug>/ and
+    # /pn<n>/<slug>/; and a DOI of the project or of any of its versions (10.13026/...), which names it through the
+    # target's version_dois.
+    names=(Name(r"physionet\.org/(?:content|files|static/published-projects|physiobank/database|pn\d)/"
+                r"([a-z0-9][a-z0-9-]*[a-z0-9])"),
+           Name(r"\b(10\.13026/[a-z0-9]+(?:-[a-z0-9]+)?)", "doi:{}")),
+    also_named=lambda t: [f"doi:{d.lower()}" for d in t.get("version_dois") or []],
+    bare_id=False,   # a slug can be an ordinary word ("plantar", "wrist", "meditation")
     key="physionet", label="PHYSIONET", name="PhysioNet", url="https://physionet.org/content/{id}/",
-    access=("Read the files of the pinned version ({published_version}, DOI {doi}) anonymously, as docs/archives.md "
-            "says under \"PhysioNet\". The target list gives every file with its path, size and SHA-256, copied "
+    access=("Read the files of the pinned version ({published_version}, DOI {doi}) anonymously, as "
+            "docs/archives/physionet.md says. The target list gives every file with its path, size and SHA-256, copied "
             "from https://physionet.org/files/{id}/{published_version}/SHA256SUMS.txt. Read each file from "
             "https://physionet.org/files/{id}/{published_version}/<path>, which for most projects redirects to the "
             "public bucket physionet-open on S3, with pandas or fsspec (block_size=2**20), into memory, and check "

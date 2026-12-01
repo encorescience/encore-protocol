@@ -1,4 +1,4 @@
-"""OpenNeuro (openneuro.org), BIDS datasets of human neuroimaging and electrophysiology: docs/archives.md, "OpenNeuro".
+"""OpenNeuro (openneuro.org), BIDS datasets of human neuroimaging and electrophysiology: docs/archives/openneuro.md.
 
 A dataset is named by its accession number (OPENNEURO:ds002778, folder openneuro-ds002778) and pinned by a
 snapshot's tag (published_version, 1.0.5), each with its own DOI (10.18112/openneuro.<id>.v<tag>). Metadata and
@@ -7,12 +7,13 @@ object version in the openneuro.org bucket, or a git object on openneuro.org), s
 stage(), no secrets.
 """
 
-from . import Archive
+from . import Archive, Name
 
 ARCHIVE = Archive(
+    names=(Name(r"\b(ds\d{6})\b"),),
     key="openneuro", label="OPENNEURO", name="OpenNeuro", url="https://openneuro.org/datasets/{id}",
-    access=("Read the files of the pinned snapshot ({published_version}, DOI {doi}) anonymously, as docs/archives.md "
-            "says under \"OpenNeuro\": list them by POSTing to https://openneuro.org/crn/graphql the query "
+    access=("Read the files of the pinned snapshot ({published_version}, DOI {doi}) anonymously, as "
+            "docs/archives/openneuro.md says: list them by POSTing to https://openneuro.org/crn/graphql the query "
             "snapshot(datasetId: \"{id}\", tag: \"{published_version}\") {{ files(recursive: true) {{ filename size "
             "annexed id urls }} }}, and open each file at its urls[0], which is pinned to that snapshot, with pandas "
             "(sep=\"\\t\" for TSV) or fsspec, reading into memory. The dataset is BIDS: start from "

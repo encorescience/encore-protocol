@@ -40,6 +40,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import datasets  # noqa: E402
+from archives import ALL as ADAPTERS  # noqa: E402
 from papers_manifest import clean_doi, slug  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -48,25 +49,6 @@ USABLE = ("primary", "partial")
 VERDICTS = USABLE + ("other_data", "background", "not_a_paper", "wrong_doi")
 PREPRINTS = ("10.1101/", "10.64898/", "10.48550/", "10.21203/")
 
-# Datasets a paper names. A DANDI dataset by its six digits after "DANDI", "dandiset", its URL or its DOI;
-# OpenNeuro by its accession; SPARC by its page on sparc.science or a version's DOI (10.26275/xxxx-xxxx), which
-# names it only through the target list's version_dois; OSF by its page on osf.io or its DOI (10.17605/OSF.IO/<GUID>);
-# Zenodo by its page or its DOI (10.5281/zenodo.<id>), with the concept DOI and other versions through the target
-# list's concept_id and version_ids; PhysioNet by a project's page or files on physionet.org, or by a DOI of the
-# project or of any of its versions (10.13026/...), which names it only through the target list's version_dois.
-DANDI_ID = re.compile(r"(?:dandiarchive\.org/dandiset/|10\.48324/dandi\.|\bdandi(?:set)?\s*(?:archive\s*)?[:#]?\s*)"
-                      r"(\d{6})\b", re.I)
-OPENNEURO_ID = re.compile(r"\b(ds\d{6})\b", re.I)
-SPARC_PAGE = re.compile(r"sparc\.science/datasets/(\d+)", re.I)
-SPARC_DOI = re.compile(r"\b(10\.26275/[a-z0-9]{4}-[a-z0-9]{4})\b", re.I)
-# A preprint server's DOI on OSF (PsyArXiv's 10.31234/osf.io/<GUID>) names the preprint, not a project.
-OSF_ID = re.compile(r"(?:(?<![0-9]/)\bosf\.io/|10\.17605/osf\.io/)([a-z0-9]{5})(?![a-z0-9])", re.I)
-ZENODO_ID = re.compile(r"(?:zenodo\.org/(?:records?|deposit)/|10\.5281/zenodo\.)(\d+)\b", re.I)
-# physionet.org/content/<slug>/ and /files/<slug>/, and the older /physiobank/database/<slug>/ and /pn<n>/<slug>/.
-# A slug is lower case letters, digits and hyphens.
-PHYSIONET_PAGE = re.compile(r"physionet\.org/(?:content|files|static/published-projects|physiobank/database|pn\d)/"
-                            r"([a-z0-9][a-z0-9-]*[a-z0-9])", re.I)
-PHYSIONET_DOI = re.compile(r"\b(10\.13026/[a-z0-9]+(?:-[a-z0-9]+)?)", re.I)
 HEAD = 6000   # the title is looked for in the first characters of the text: the header and the title page
 
 
@@ -118,13 +100,9 @@ def choose(target: dict, fix: dict, match: dict | None) -> tuple[str, list[dict]
 
 
 def archives_named(text: str) -> list[str]:
-    """The datasets a paper's text names, as DANDI:<id>, OpenNeuro:<id>, SPARC:<id>, SPARC:doi:<version DOI>,
-    OSF:<GUID>, Zenodo:<record id>, PhysioNet:<slug> or PhysioNet:doi:<DOI>."""
-    found = [f"DANDI:{m}" for m in DANDI_ID.findall(text)] + [f"OpenNeuro:{m.lower()}" for m in OPENNEURO_ID.findall(text)]
-    found += [f"SPARC:{m}" for m in SPARC_PAGE.findall(text)] + [f"SPARC:doi:{m.lower()}" for m in SPARC_DOI.findall(text)]
-    found += [f"OSF:{m.lower()}" for m in OSF_ID.findall(text)] + [f"Zenodo:{m}" for m in ZENODO_ID.findall(text)]
-    found += [f"PhysioNet:{m.lower()}" for m in PHYSIONET_PAGE.findall(text)]
-    found += [f"PhysioNet:doi:{m.lower()}" for m in PHYSIONET_DOI.findall(text)]
+    """The datasets a paper's text names, as <archive>:<id> or <archive>:doi:<DOI> (DANDI:000037,
+    OpenNeuro:ds003374, PhysioNet:doi:10.13026/c2nc7f): each archive's adapter says how (tools/archives/, names)."""
+    found = [f"{a.cited_as}:{f}" for a in ADAPTERS.values() for name in a.names for f in name.found(text)]
     return list(dict.fromkeys(found))
 
 
@@ -152,19 +130,16 @@ def check(target: dict, paper: dict, text: str | None) -> dict:
         return {**row, "checks": {"text": False}}
     named = archives_named(text)
     me = this_dataset(target)
-    # A SPARC dataset is also named by any of its versions' DOIs. An identifier found anywhere in the text counts
-    # too, but not a short number (SPARC's ids, 206), which any paper holds by chance; Figshare's eight digits do.
-    # Nor an OSF GUID, five letters and digits that an ordinary word can spell ("stage"): only its link or DOI.
-    mine = {me} | {f"SPARC:doi:{d.lower()}" for d in target.get("version_dois") or []}
-    mine |= {f"Zenodo:{i}" for i in [target.get("concept_id"), *(target.get("version_ids") or [])] if i}
-    # A PhysioNet slug can be an ordinary word ("plantar", "wrist", "meditation"), so, as for OSF, only a link to
-    # the project or a DOI of the project or of one of its versions names it.
-    if target.get("archive") == "physionet":
-        mine |= {f"PhysioNet:doi:{d.lower()}" for d in target.get("version_dois") or []}
-    short_number = ((target["id"].isdigit() and len(target["id"]) < 6)
-                    or target.get("archive") in ("osf", "physionet"))
-    names_this = bool(mine & set(named)) or (target.get("archive") != "dandi" and not short_number
-                                             and target["id"].lower() in text.lower())
+    archive = ADAPTERS.get(target.get("archive"))
+    # A dataset is named by its identifier as its archive's adapter finds it, by the other forms its target gives
+    # (the DOIs of its other versions), and by its identifier anywhere in the text, unless the adapter says an
+    # identifier alone does not name it (an ordinary word can spell it), or it is a short number (SPARC's 206),
+    # which any paper holds by chance; Figshare's eight digits do name it.
+    mine = {me}
+    if archive and archive.also_named:
+        mine |= {f"{archive.cited_as}:{f}" for f in archive.also_named(target)}
+    bare = (archive.bare_id if archive else True) and not (target["id"].isdigit() and len(target["id"]) < 6)
+    names_this = bool(mine & set(named)) or (bare and target["id"].lower() in text.lower())
     others = [a for a in named if a not in mine]
     checks = {"text": True, "title_in_text": title_in_text(paper.get("title"), text),
               "names_this": names_this, "names_others": others}

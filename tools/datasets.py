@@ -8,8 +8,8 @@ DATASET may be given as a key (dandi:000003), a label (DANDI:000003), a folder n
 ebrains-<id>) or, for DANDI, the bare identifier. A dataset is keyed as "<archive>:<id>". Its
 files in the repository (claims/, questions/, transcripts/, attempt branches, the paper store) are
 under its folder name: the identifier alone for DANDI, which the registry began with, and
-"<archive>-<id>" for any other archive. How an agent reads each archive's datasets is in
-docs/archives.md.
+"<archive>-<id>" for any other archive. How an agent reads each archive's datasets is on
+its page, docs/archives/<archive>.md.
 
 Each archive is an adapter, a module in tools/archives/ (docs/archives.md, "Adding an archive"). Targets come
 from each archive's list in targets/, built by the adapter's builder or written by hand.
@@ -30,7 +30,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # Each archive's adapter is a module in tools/archives/. ARCHIVES gives its fields as a dict, as it always has:
 # label: how the site names it; url: a dataset's page there; access: what an agent is told about reading
-# its datasets (the details are in docs/archives.md, under the archive's heading).
+# its datasets (the details are on its page, docs/archives/<archive>.md).
 ARCHIVES = {key: archive.as_dict() for key, archive in ADAPTERS.items()}
 
 
@@ -98,7 +98,7 @@ def archive_name(key: str) -> str:
 def access(key: str) -> str:
     """What an agent is told about reading this dataset's archive, with the target's own fields filled in."""
     archive = split_key(key)[0]
-    text = ARCHIVES.get(archive, {}).get("access", f'Read the data as docs/archives.md says under "{archive}".')
+    text = ARCHIVES.get(archive, {}).get("access", f"Read the data as docs/archives/{archive}.md says.")
     target = next((t for t in targets() if t["key"] == key), {})
     return text.format(**{k: v for k, v in target.items() if isinstance(v, str)})
 

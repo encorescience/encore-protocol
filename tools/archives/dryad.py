@@ -1,4 +1,4 @@
-"""Dryad (datadryad.org), a general-purpose repository: docs/archives.md, "Dryad".
+"""Dryad (datadryad.org), a general-purpose repository: docs/archives/dryad.md.
 
 A dataset is named by its DOI's suffix without "dryad." (10.5061/dryad.bvq83bkk9 is bvq83bkk9); Dryad DOIs
 ignore case. published_version is the id of the dataset's version in Dryad's API, which pins it. Dryad lets no
@@ -97,7 +97,7 @@ ARCHIVE = Archive(
     key="dryad", label="DRYAD", name="Dryad", url="https://doi.org/10.5061/dryad.{id}", case="lower",
     access=("The files of the pinned version ({published_version}) are already in /tmp/dryad/{id}/"
             "{published_version}/, downloaded from Dryad and checked against their listed digests before you started, "
-            "because Dryad needs a token that your commands cannot hold (docs/archives.md, \"Dryad\"). Read them "
+            "because Dryad needs a token that your commands cannot hold (docs/archives/dryad.md). Read them "
             "there, in place, into memory (pandas, openpyxl, zipfile; list every sheet of a workbook); do not copy "
             "or change them, and do not try to download them from Dryad. Dryad's metadata and file list are "
             "public: https://datadryad.org/api/v2/versions/{published_version}/files."),

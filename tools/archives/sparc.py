@@ -1,4 +1,4 @@
-"""SPARC (sparc.science), the NIH SPARC program's data portal, on Pennsieve Discover: docs/archives.md, "SPARC".
+"""SPARC (sparc.science), the NIH SPARC program's data portal, on Pennsieve Discover: docs/archives/sparc.md.
 
 A dataset is named by its Pennsieve Discover id (SPARC:206, folder sparc-206) and pinned by its version number
 (published_version), each version with its own DOI (10.26275/...). Metadata and files are public: every SPARC
@@ -7,12 +7,15 @@ gives every file's S3 object version, which pins it, and SHA-256. Agents read th
 requests: no stage(), no secrets.
 """
 
-from . import Archive
+from . import Archive, Name
 
 ARCHIVE = Archive(
+    # Its page names it, and a DOI of any of its versions (10.26275/xxxx-xxxx) through the target's version_dois.
+    names=(Name(r"sparc\.science/datasets/(\d+)", case=""), Name(r"\b(10\.26275/[a-z0-9]{4}-[a-z0-9]{4})\b", "doi:{}")),
+    also_named=lambda t: [f"doi:{d.lower()}" for d in t.get("version_dois") or []],
     key="sparc", label="SPARC", name="SPARC", url="https://sparc.science/datasets/{id}",
     access=("Read the files of the pinned version ({published_version}, DOI {doi}) anonymously from the public S3 "
-            "bucket {bucket}, as docs/archives.md says under \"SPARC\": the version's manifest, "
+            "bucket {bucket}, as docs/archives/sparc.md says: the version's manifest, "
             "https://{bucket}.s3.amazonaws.com/{id}/manifest.json?versionId={manifest_version}, lists every file "
             "with its path, size, s3VersionId and sha256, and each file is at "
             "https://{bucket}.s3.amazonaws.com/{id}/<path>?versionId=<s3VersionId>, pinned to this version. Open "

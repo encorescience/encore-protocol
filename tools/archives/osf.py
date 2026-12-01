@@ -1,4 +1,4 @@
-"""OSF (osf.io), the Open Science Framework of the Center for Open Science: docs/archives.md, "OSF".
+"""OSF (osf.io), the Open Science Framework of the Center for Open Science: docs/archives/osf.md.
 
 A dataset is an OSF project, component or registration, named by its GUID, five characters that ignore case
 (OSF:qpc2d, folder osf-qpc2d); its DOI, when one has been minted, is 10.17605/OSF.IO/<GUID>. A project is not
@@ -13,11 +13,15 @@ That last host honours range requests. WaterButler answers a HEAD request with t
 whatever version is asked for, so the access sentence has agents give fsspec the size from the target list.
 """
 
-from . import Archive
+from . import Archive, Name
 
 ARCHIVE = Archive(
+    # Its page on osf.io or its DOI (10.17605/OSF.IO/<GUID>). A preprint server's DOI on OSF (PsyArXiv's
+    # 10.31234/osf.io/<GUID>) names the preprint, not a project.
+    names=(Name(r"(?:(?<![0-9]/)\bosf\.io/|10\.17605/osf\.io/)([a-z0-9]{5})(?![a-z0-9])"),),
+    bare_id=False,   # five letters and digits that an ordinary word can spell ("stage")
     key="osf", label="OSF", name="OSF", url="https://osf.io/{id}/", case="lower",
-    access=("Read the files anonymously, as docs/archives.md says under \"OSF\". The target list gives every file "
+    access=("Read the files anonymously, as docs/archives/osf.md says. The target list gives every file "
             "with its provider, path, size, version, md5 and sha256, and a download address. Read each file in OSF "
             "Storage at the version listed, by adding ?version=<version> to its download address; a file from a "
             "storage add-on has no version, so read it at its download address as it is. Read into memory with "
