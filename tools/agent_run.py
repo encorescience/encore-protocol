@@ -42,7 +42,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import datasets  # noqa: E402
 import paper_records  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[1]
+from roots import PROTOCOL, REGISTRY  # noqa: E402
+
+ROOT = REGISTRY   # the records (tools/roots.py)
 LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)   # libyaml when PyYAML has it: records_of reads every record
 TEMPLATES = {"paper-match": "paper-match", "claims": "claims", "claims-check": "claims-check", "answer": "answer",
              "author": "author", "author-answers": "author-answers",
@@ -150,7 +152,7 @@ def accountable() -> str:
 
 def protocol_version() -> str:
     """The protocol version stated at the top of docs/protocol.md."""
-    text = (ROOT / "docs" / "protocol.md").read_text()
+    text = (PROTOCOL / "docs" / "protocol.md").read_text()
     return text.split("Version: `", 1)[1].split("`", 1)[0]
 
 
@@ -248,7 +250,7 @@ def _fill(role: str, target_name: str, model: str, version: str | None = None, r
         else:
             why = "The data have changed since, and this attempt tests what they hold now."
         details.update(entry=key, why=why, next_attempt=f"{key}-{n:02d}")
-        return (ROOT / "docs" / "agents" / "author-again.md").read_text().format(**details)
+        return (PROTOCOL / "docs" / "agents" / "author-again.md").read_text().format(**details)
     if role == "reconcile":
         found = records_of(key)
         if len(found) < 2:
@@ -263,7 +265,7 @@ def _fill(role: str, target_name: str, model: str, version: str | None = None, r
                                       f"in docs/pilot-notes.md, under the headings for the versions after "
                                       f"{protocols[0]}, and say under `protocol` what the changes did."
                                       if protocols[0] != protocols[1] else "Both ran under the same protocol."))
-        return (ROOT / "docs" / "agents" / "reconcile.md").read_text().format(**details)
+        return (PROTOCOL / "docs" / "agents" / "reconcile.md").read_text().format(**details)
     if role in READER_ROLES:
         existing = paper_records.claims_files(key)
         found = attempt_of(key)
@@ -285,7 +287,7 @@ def _fill(role: str, target_name: str, model: str, version: str | None = None, r
         else:
             note = ""
         details.update(existing=note)
-        return (ROOT / "docs" / "agents" / f"{TEMPLATES[role]}.md").read_text().format(**details)
+        return (PROTOCOL / "docs" / "agents" / f"{TEMPLATES[role]}.md").read_text().format(**details)
     if role != "author":
         found = attempt_of(key)
         if found is None:
@@ -300,7 +302,7 @@ def _fill(role: str, target_name: str, model: str, version: str | None = None, r
         if not (ROOT / report).is_file():
             raise SystemExit(f"error: {report} does not exist; run verifier-{n} first")
         details.update(round=n, report=report.as_posix())
-    return (ROOT / "docs" / "agents" / f"{TEMPLATES[role]}.md").read_text().format(**details)
+    return (PROTOCOL / "docs" / "agents" / f"{TEMPLATES[role]}.md").read_text().format(**details)
 
 
 def paper_match_prompt(folder: str, model: str) -> str:
@@ -320,7 +322,7 @@ def paper_match_prompt(folder: str, model: str) -> str:
     else:
         metadata = f"the dataset's page, {datasets.url(key)}, and its entry in targets/ ({datasets.ARCHIVES[archive]['list']})"
         files = "the file list on its page"
-    return (ROOT / "docs" / "agents" / "paper-match.md").read_text().format(
+    return (PROTOCOL / "docs" / "agents" / "paper-match.md").read_text().format(
         dataset=datasets.label(key), folder=folder, papers=lines, metadata=metadata, files=files,
         model=model, date=datetime.date.today().isoformat(), **runner())
 

@@ -59,7 +59,10 @@ import nbformat
 import yaml
 from jsonschema import Draft202012Validator
 
-ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from roots import PROTOCOL, REGISTRY  # noqa: E402
+
+ROOT = REGISTRY   # the records (tools/roots.py)
 PYTHON_VERSION = "3.13"
 HARNESS = ["ipykernel", "nbconvert"]      # needed to execute, not part of the entry
 STAMP = ".clean-run.json"                 # beside the executed copies: what they were made from (entry_hash)
@@ -117,7 +120,7 @@ def lookup(index: dict, attempt: dict):
 
 @functools.cache
 def schema(name: str) -> Draft202012Validator:
-    return Draft202012Validator(json.loads((ROOT / "schemas" / f"{name}.schema.json").read_text()))
+    return Draft202012Validator(json.loads((PROTOCOL / "schemas" / f"{name}.schema.json").read_text()))
 
 
 # Every entry's check reads every claims file and attempt record, so each text is parsed and validated once

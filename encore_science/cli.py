@@ -4,6 +4,8 @@
     encore status [DIR]
     encore request DATASET --why TEXT [--draft | --version V]
     encore queue
+    encore protocol
+    encore tool NAME [ARGS...]
 """
 
 from __future__ import annotations
@@ -11,6 +13,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -92,6 +95,47 @@ def queue(args) -> int:
     return 0
 
 
+def protocol_root() -> Path:
+    """The folder that holds the protocol's docs/, schemas/ and tools/: the clone ENCORE_PROTOCOL names, as it is,
+    to try a change; else the copy installed with this package; else the clone of encore-protocol the package runs
+    from (an editable install)."""
+    named = os.environ.get("ENCORE_PROTOCOL")
+    if named:
+        root = Path(named).expanduser().resolve()
+        if not (root / "tools").is_dir():
+            raise Stop(f"ENCORE_PROTOCOL names {root}, which holds no tools/.")
+        return root
+    here = Path(__file__).resolve().parent
+    if (here / "protocol" / "tools").is_dir():
+        return here / "protocol"
+    if (here.parent / "docs" / "protocol.md").is_file():
+        return here.parent
+    raise Stop("This installation of encore-science holds no copy of the protocol.")
+
+
+def protocol(args) -> int:
+    print(protocol_root())
+    return 0
+
+
+def tool(args) -> int:
+    """Run one of the protocol's tools on a registry's records: the checkout this runs in, or ENCORE_REGISTRY."""
+    tools = protocol_root() / "tools"
+    path = tools / args.name
+    if not path.is_file():
+        found = [p for p in (tools / f"{args.name}.py", tools / f"{args.name}.sh") if p.is_file()]
+        if not found:
+            names = sorted(p.name for p in tools.iterdir() if p.suffix in (".py", ".sh"))
+            raise Stop(f"The protocol has no tool {args.name}. Its tools: {', '.join(names)}")
+        path = found[0]
+    env = dict(os.environ)
+    if "ENCORE_REGISTRY" not in env:
+        top = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True)
+        env["ENCORE_REGISTRY"] = top.stdout.strip() if top.returncode == 0 else str(Path.cwd())
+    command = [sys.executable, str(path)] if path.suffix == ".py" else ["bash", str(path)]
+    return subprocess.run(command + args.args, env=env).returncode
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="encore", description="Check a dataset against the paper it came from.")
     parser.add_argument("--version", action="version", version=f"encore {__version__}")
@@ -125,6 +169,14 @@ def main(argv: list[str] | None = None) -> int:
 
     q = sub.add_parser("queue", help="the registry's shared queue")
     q.set_defaults(func=queue)
+
+    p = sub.add_parser("protocol", help="print the folder that holds the protocol's docs/, schemas/ and tools/")
+    p.set_defaults(func=protocol)
+
+    t = sub.add_parser("tool", help="run one of the protocol's tools on the records of the registry checkout here")
+    t.add_argument("name", help="the tool, such as entry.py or entry")
+    t.add_argument("args", nargs=argparse.REMAINDER, help="the tool's own arguments")
+    t.set_defaults(func=tool)
 
     args = parser.parse_args(argv)
     try:
