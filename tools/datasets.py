@@ -26,7 +26,9 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from archives import ALL as ADAPTERS  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[1]
+from roots import REGISTRY  # noqa: E402
+
+ROOT = REGISTRY   # the records (tools/roots.py)
 
 # Each archive's adapter is a module in tools/archives/. ARCHIVES gives its fields as a dict, as it always has:
 # label: how the site names it; url: a dataset's page there; access: what an agent is told about reading

@@ -27,7 +27,10 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from roots import REGISTRY  # noqa: E402
+
+ROOT = REGISTRY   # the records (tools/roots.py)
 API = "https://api.figshare.com/v2"
 PAPER_RELATIONS = {"IsSupplementTo", "IsDocumentedBy", "IsDescribedBy", "IsReferencedBy"}
 

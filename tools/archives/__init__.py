@@ -15,11 +15,13 @@ from __future__ import annotations
 import importlib
 import pkgutil
 import re
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable
 
-ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from roots import PROTOCOL  # noqa: E402
 
 # Where stage() puts an archive's files: /tmp/<archive>/<id>/<version>/, readable by an agent's sandbox.
 STAGED = Path("/tmp")
@@ -69,7 +71,7 @@ class Archive:
     @property
     def doc(self) -> Path:
         """The archive's page for agents and people."""
-        return ROOT / "docs" / "archives" / f"{self.key}.md"
+        return PROTOCOL / "docs" / "archives" / f"{self.key}.md"
 
     @property
     def cited_as(self) -> str:

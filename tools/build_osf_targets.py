@@ -33,7 +33,10 @@ import urllib.request
 from collections.abc import Iterator
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from roots import REGISTRY  # noqa: E402
+
+ROOT = REGISTRY   # the records (tools/roots.py)
 API = "https://api.osf.io/v2"
 OSF_DOI = "10.17605/osf.io/"
 # Storage add-ons that hold code rather than data.
