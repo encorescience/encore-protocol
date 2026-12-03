@@ -57,7 +57,7 @@ An organization's runs and its Claude account stay in its own GitHub account; Ca
 
 ## Setting Up a Fork
 
-Fork encorescience/encore-runner into the organization's GitHub account and enable Actions on the fork. The fork is public, as a fork of a public repository is, which GitHub's signatures need on its Free and Team plans; it holds no papers and no keys.
+Fork [encorescience/encore-runner](https://github.com/encorescience/encore-runner) into the organization's GitHub account and enable Actions on the fork. The fork is public, as a fork of a public repository is, which GitHub's signatures need on its Free and Team plans; it holds no papers and no keys.
 
 The fork needs two secrets, one environment and two variables:
 
@@ -67,4 +67,4 @@ The fork needs two secrets, one environment and two variables:
 - A variable `ENCORE_PAPERS_REPO`, the paper store, as `owner/name`. It is a private repository laid out as Encore's own store, `encorescience/registry-papers`, is: one folder per dataset, named as the registry's `papers/datasets/` files name the dataset's folder, holding the paper's full text and PDF named by its DOI in lower case with `/` as `-` (for example `10.1016-j.neuron.2020.01.001.txt`), and optionally the dataset's own description as `<id>.data-description.txt`. Large files can be in Git LFS. Papers are copyrighted, which is why each organization keeps its own store.
 - A variable `ENCORE_ACCOUNTABLE`, the name the attempt records as accountable for it (for example "Acme Lab, University of Somewhere"). Without it the record names the fork's owner.
 
-encore-runner's README says how to run a paper. A paper the registry does not list yet (in `papers/keys.yaml` and `papers/datasets/`) has to be added there first; ask for it with `encore request` or an issue on the registry.
+[encore-runner's README](https://github.com/encorescience/encore-runner#readme) says how to run a paper. A paper the registry does not list yet (in `papers/keys.yaml` and `papers/datasets/`) has to be added there first; ask for it with `encore request` or an issue on the registry.
