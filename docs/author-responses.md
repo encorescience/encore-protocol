@@ -88,7 +88,7 @@ conversion or notify the archive, and link to it from the response's issue.
 
 A response stays on the site after its issue is closed. It is part of the attempt's record.
 
-## Where responses appear
+## Display on the site
 
 | Page | What it shows |
 |---|---|

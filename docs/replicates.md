@@ -3,7 +3,7 @@
 A replicate is a paper's attempt run again, from the same claims and the same data, to measure how much separate
 attempts agree. Replicates do not change the registry: they are never merged, and the site does not show them.
 
-## How a replicate runs
+## Procedure
 
 A replicate is a whole attempt, made the same way as a repeat attempt:
 
