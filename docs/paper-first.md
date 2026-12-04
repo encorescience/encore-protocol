@@ -7,7 +7,7 @@ and records are named after the dataset (`000233-tingley-2021`). We now also wan
 that reuse a dataset (the find_reuse REUSE pairs), and a dataset can have many of those. So the
 paper becomes the unit, and each paper names the datasets it is tested on.
 
-## What the records hold today
+## Current records
 
 - 253 attempts on 208 papers. 19 papers are tested on more than one dataset, as separate attempts:
   mirrors on two archives (Girardeau 2017 on DANDI 000061 and CRCNS hc-14; Fujisawa 2008), and one
