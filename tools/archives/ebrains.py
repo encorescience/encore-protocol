@@ -7,5 +7,5 @@ ARCHIVE = Archive(
     access=("Read the files anonymously through the EBRAINS data proxy "
             "(https://data-proxy.ebrains.eu/api/v1/public/datasets/{kg_id}/<file>), as "
             "docs/archives/ebrains.md says: stream each file into memory with fsspec; do not download them to disk."),
-    list="ebrains.json", hosts=("*.ebrains.eu", "*.cscs.ch"),
+    list="ebrains.json", builder="tools/build_ebrains_targets.py", hosts=("*.ebrains.eu", "*.cscs.ch"),
 )
