@@ -21,7 +21,7 @@ This serves two purposes:
    and reproduce known results, builds on them, and registers the new
    notebooks here as well.
 
-## What the queue looks like today
+## Current queue
 
 `tools/build_targets.py` builds the queue from the public DANDI API. On
 2026-10-13:
@@ -226,7 +226,7 @@ the registry keys on, so a dataset without a DOI can still be recorded. The
 tools, the workflows and the site still work only on DANDI, and directories
 are named by the DANDI identifier.
 
-## What is reused from the example-notebooks registry
+## Reuse of the example-notebooks registry
 
 That work (in the CatalystNeuro fork of `dandi/example-notebooks`) stays as it
 is. The parts that carry over, adapted:

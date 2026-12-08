@@ -6,7 +6,7 @@ A runner makes the whole attempt in its own repository, from the reader's claims
 
 This page says how an attempt made in a runner reaches the registry, what the registry checks before it takes one, and how an organization sets up its fork.
 
-## How It Works
+## Overview
 
 encore-runner holds no protocol of its own. Its workflows call this repository's `sequence.yml`, which runs a whole attempt, or `papers.yml` and `attempt.yml`, which run one role, with the input `registry: encorescience/encore-registry`. In that mode a run reads the registry and writes nothing to it.
 
@@ -30,7 +30,7 @@ An attempt's runs, in order:
 
 A paper whose claims are already on the registry's main can start with the author. `sequence.yml` does not yet run the reader's answers to questions the author raises (`answer`, `author-answers`); they can be run one at a time.
 
-## What the Intake Checks
+## Intake Checks
 
 The intake (`tools/intake.py` in the registry) never runs anything from a submission; it reads the files and checks them. For each run in the ledger, in order:
 
@@ -43,11 +43,11 @@ Then, for the attempt as a whole: its last run succeeded, its record meets the s
 
 The signatures establish which workflow made each submission, where, and from which state. They cannot establish that the transcripts are a faithful record of the runs, any more than a record from CatalystNeuro's own runs could be checked that way from the outside. They also cannot show a run that was made and left out before the next one started from the same state, such as a verification round repeated until it agreed. The intake lists, for whoever reviews the attempt, the runner's runs on the paper that the ledger does not name; a fork is public, so its runs can be read.
 
-## Who Verifies
+## Verification
 
 A runner makes its own verification rounds, with the same prompts and the same isolation as CatalystNeuro's: a verifier sees only its materials, and its job has no checkout of the repository. So an organization's attempt is verified by that organization's own runs. The attempt's record says who made it, and the site names that organization. The registry can run a verification round of its own on any attempt it has taken, when an independent check is wanted.
 
-## Who Can Do What
+## Permissions
 
 An attempt from encore-runner itself is recorded and taken as soon as it passes: encore-runner starts the intake from its own runs, with a token only it holds. A fork's owner tells the registry with its "Outside attempt" issue form, giving the run's address and the paper; the run's summary has a link to the form with both filled in. A fork's notices pass the same checks and then wait until someone in the registry's `queue/priority.yaml` approves them with the `approved` label. The intake comments on the issue with what it found, and closes it once it is done. The registry's variable `ENCORE_INTAKE_AUTO` lists the repositories whose notices go straight on; adding a fork to it, or setting it to `*`, lets that fork's, or every fork's, go straight on too.
 
