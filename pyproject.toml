@@ -30,7 +30,15 @@ path = "encore_science/__init__.py"
 
 [tool.hatch.build.targets.wheel]
 packages = ["encore_science"]
+exclude = ["__pycache__", "*.pyc"]
 
-# The source package holds the package alone, not the registry around it.
+# The protocol itself goes in the package, so that installing a version of encore-science installs that version
+# of the protocol: `encore protocol` prints where, and `encore tool` runs its tools on a registry's records.
+[tool.hatch.build.targets.wheel.force-include]
+"docs" = "encore_science/protocol/docs"
+"schemas" = "encore_science/protocol/schemas"
+"tools" = "encore_science/protocol/tools"
+
+# The source package holds the package and the protocol it carries.
 [tool.hatch.build.targets.sdist]
-include = ["encore_science", "docs/encore.md", "LICENSE", "pyproject.toml"]
+include = ["encore_science", "docs", "schemas", "tools", "LICENSE", "pyproject.toml"]

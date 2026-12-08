@@ -20,7 +20,9 @@ import yaml
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import datasets  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[1]
+from roots import REGISTRY  # noqa: E402
+
+ROOT = REGISTRY   # the records (tools/roots.py)
 
 
 def clean_doi(doi: str) -> str:

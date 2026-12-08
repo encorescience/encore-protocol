@@ -26,7 +26,10 @@ from pathlib import Path
 
 import yaml
 
-ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from roots import REGISTRY  # noqa: E402
+
+ROOT = REGISTRY   # the records (tools/roots.py)
 KEYS = ROOT / "papers" / "keys.yaml"
 HEADER = """\
 # The key each paper's records are filed under (tools/paper_keys.py, docs/paper-first.md).

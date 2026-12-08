@@ -42,3 +42,35 @@ jobs:
         env:
           PROTOCOL_ROOT: ${{ github.workspace }}/protocol
         run: python -m pytest -q $(cd ../protocol && git ls-files 'tests/*.py')
+
+  # The installed package carries the protocol, and its tools run on a registry's checkout as it is, with nothing
+  # laid over it (tools/roots.py).
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: protocol
+
+      - uses: actions/checkout@v4
+        with:
+          repository: encorescience/encore-registry
+          path: registry
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Build and install the package
+        run: |
+          pip install --no-cache-dir build
+          python -m build --wheel --outdir dist protocol
+          pip install --no-cache-dir dist/*.whl
+
+      - name: Run a tool from the package on the registry's records
+        working-directory: registry
+        run: |
+          test -f "$(encore protocol)/docs/protocol.md"
+          test ! -e docs/protocol.md
+          encore tool roots
+          encore tool entry.py check entries/fouke-2025

@@ -1,0 +1,82 @@
+name: Move the registry to a new version
+
+# A protocol version is a tag v<major>.<minor>.<patch>. When one is pushed, this opens the pull request in the
+# registry that moves it to that version: protocol.lock, and the `uses:` lines of its workflows that call this
+# repository's attempt.yml and papers.yml (a reusable workflow's version cannot come from a file). The registry's
+# tools/bump_protocol.sh makes the change, so that it can also be made by hand.
+#
+# It needs the secret REGISTRY_TOKEN: a fine-grained token, or a GitHub App's, that can write contents and pull
+# requests in encorescience/encore-registry. Without it, the run says what to do by hand and stops.
+
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'The tag to move the registry to, such as v0.1.11'
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bump-registry
+  cancel-in-progress: false
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ inputs.version || github.ref_name }}
+      REGISTRY: encorescience/encore-registry
+    steps:
+      - name: Check the token
+        id: token
+        env:
+          TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: |
+          [[ "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$VERSION is not a protocol version"; exit 1; }
+          if [ -z "$TOKEN" ]; then
+            echo "::warning::No REGISTRY_TOKEN: move the registry by hand with tools/bump_protocol.sh $VERSION in a clone of $REGISTRY"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/checkout@v4
+        if: steps.token.outputs.ok == 'true'
+        with:
+          repository: ${{ env.REGISTRY }}
+          token: ${{ secrets.REGISTRY_TOKEN }}
+          fetch-depth: 1
+
+      - name: Open the pull request
+        if: steps.token.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.REGISTRY_TOKEN }}
+        run: |
+          branch="protocol-$VERSION"
+          if [ -n "$(gh pr list --repo "$REGISTRY" --head "$branch" --state all --json number --jq '.[].number')" ]; then
+            echo "A pull request from $branch exists already"; exit 0
+          fi
+          if [ ! -f tools/bump_protocol.sh ]; then
+            echo "::error::$REGISTRY has no tools/bump_protocol.sh"; exit 1
+          fi
+          before=$(tr -d '[:space:]' < protocol.lock)
+          bash tools/bump_protocol.sh "$VERSION"
+          if git diff --quiet; then echo "The registry is at $VERSION already"; exit 0; fi
+          git switch -q -c "$branch"
+          git -c user.name=encore -c user.email=encore@users.noreply.github.com \
+            commit -q -am "Move to encore-protocol $VERSION"
+          git push -q origin "$branch"
+          notes=$(gh api "repos/$GITHUB_REPOSITORY/compare/$before...$VERSION" \
+                    --jq '[.commits[] | select(.parents | length == 1) | "- " + (.commit.message | split("\n")[0])] | join("\n")' \
+                  2>/dev/null || true)
+          body="Moves the registry from encore-protocol $before to [$VERSION]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$VERSION) ([changes]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$before...$VERSION)).
+
+          ${notes:-}
+
+          Opened by $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID."
+          gh pr create --repo "$REGISTRY" --head "$branch" --base main \
+            --title "Move to encore-protocol $VERSION" --body "$(printf '%s\n' "$body" | sed 's/^          //')"
