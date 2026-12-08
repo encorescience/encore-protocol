@@ -306,7 +306,9 @@ def test_a_run_reads_the_paper_first_layout(tmp_path):
     assert "`registry/claims/local-x.yaml`" in text and "`registry/transcripts/local-x/`" in text
 
 
-def test_a_run_finds_its_paper_key_in_the_registry(tmp_path):
+def test_a_run_finds_its_paper_key_in_the_registry(tmp_path, monkeypatch):
+    # A registry named in the caller's environment, as the registry's own tests name theirs, is not the run's.
+    monkeypatch.setenv("ENCORE_REGISTRY", str(REPO))
     reg = tmp_path / "out" / "registry"
     r = run.Run(tmp_path / "out", run.Dataset("local", "x", "/d", "files-1"), None, None, None, False, "m", "main")
     reg.mkdir(parents=True)
