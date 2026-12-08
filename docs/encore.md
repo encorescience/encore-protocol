@@ -14,7 +14,7 @@ encore check DANDI:001234 --draft --paper paper.pdf      # a dataset in an archi
 
 Encore follows the same protocol ([protocol.md](https://github.com/encorescience/encore-protocol/blob/main/docs/protocol.md)) as the [registry](https://encorescience.org/), the public record of these checks on published datasets. A check you run yourself stays on your machine; to put a dataset on the record, ask for a run with `encore request`.
 
-## What you need
+## Requirements
 
 - [Claude Code](https://docs.claude.com/en/docs/claude-code), signed in to a Claude account or with an API key. Encore uses whatever login Claude Code has, and the run counts against that account's usage.
 - Python 3.10 or later, and git.
@@ -40,7 +40,7 @@ If a run stops, for example when the account reaches a usage limit, run the same
 encore status [DIR]      # which roles are done, and what the running one is doing
 ```
 
-## What the agents can do
+## Agent permissions
 
 Each agent is Claude Code, run with the same prompt, tools and limits as in the registry. Its commands run in Claude Code's sandbox: they may write only inside the run's directory (and the package caches), and reach only the archives, Python's package index, GitHub and doi.org. A local dataset is read in place and never changed. `--no-sandbox` turns the sandbox off, for a machine where it cannot run; use it only on data and a machine you are comfortable with.
 

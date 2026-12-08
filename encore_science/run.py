@@ -315,6 +315,9 @@ class Run:
         env = dict(os.environ, CLAUDE_CODE_SUBPROCESS_ENV_SCRUB="1", CLAUDE_CODE_DISABLE_AUTO_MEMORY="1",
                    DISABLE_AUTOUPDATER="1", DISABLE_TELEMETRY="1", CLAUDE_CODE_DISABLE_BACKGROUND_TASKS="1",
                    BASH_DEFAULT_TIMEOUT_MS="3600000", BASH_MAX_TIMEOUT_MS="7200000")
+        # The run's tools read the run's own copy of the registry, whatever registry the caller's environment
+        # names (tools/roots.py takes ENCORE_REGISTRY first).
+        env["ENCORE_REGISTRY"] = str(self.registry)
         if self.dataset.archive == "local":
             env["ENCORE_LOCAL_DATA"] = self.dataset.location
         return env

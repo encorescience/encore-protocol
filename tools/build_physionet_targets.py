@@ -40,7 +40,10 @@ import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from roots import REGISTRY  # noqa: E402
+
+ROOT = REGISTRY   # the records (tools/roots.py)
 SITE = "https://physionet.org"
 API = f"{SITE}/api/v1/project/published/"
 BUCKET = "https://physionet-open.s3.amazonaws.com"

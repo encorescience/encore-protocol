@@ -32,7 +32,10 @@ import urllib.request
 from collections import Counter
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from roots import REGISTRY  # noqa: E402
+
+ROOT = REGISTRY   # the records (tools/roots.py)
 API = "https://api.pennsieve.io/discover"
 PAPER_RELATIONS = ("IsDescribedBy", "IsReferencedBy", "IsSupplementTo", "IsDocumentedBy")
 # DOIs that are not the paper: SPARC's own datasets, and protocols.io.

@@ -43,7 +43,9 @@ import datasets  # noqa: E402
 from archives import ALL as ADAPTERS  # noqa: E402
 from papers_manifest import clean_doi, slug  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[1]
+from roots import PROTOCOL, REGISTRY  # noqa: E402
+
+ROOT = REGISTRY   # the records (tools/roots.py)
 MATCH = ROOT / "papers" / "match"
 USABLE = ("primary", "partial")
 VERDICTS = USABLE + ("other_data", "background", "not_a_paper", "wrong_doi")
@@ -188,7 +190,7 @@ def write(folder: str, match: dict) -> Path:
 
 def validate(paths: list[Path]) -> int:
     from jsonschema import Draft202012Validator
-    schema = Draft202012Validator(json.loads((ROOT / "schemas" / "paper-match.schema.json").read_text()))
+    schema = Draft202012Validator(json.loads((PROTOCOL / "schemas" / "paper-match.schema.json").read_text()))
     bad = 0
     for path in paths:
         data = json.loads(json.dumps(yaml.safe_load(path.read_text()), default=str))
