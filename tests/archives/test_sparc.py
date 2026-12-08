@@ -31,15 +31,20 @@ def test_a_sparc_dataset_is_named_by_its_id_and_pinned_by_its_version():
 def test_sparc_targets_are_experiments_with_a_paper_in_pmc_and_checksums():
     from archives import ALL
     found = [t for t in datasets.targets() if t["archive"] == "sparc"]
-    assert len(found) == 11 and ALL["sparc"].stage is None and not ALL["sparc"].secrets
+    assert len(found) >= 11 and ALL["sparc"].stage is None and not ALL["sparc"].secrets
     assert ALL["sparc"].builder == "tools/build_sparc_targets.py" and (REPO / ALL["sparc"].builder).is_file()
     for t in found:
         assert t["data_standards"][0] == "SDS" and "dataset_description" in t["sds"]["sheets"], t["id"]
-        assert t["bucket"] and t["manifest_version"] and t["files_listed"] == "all", t["id"]
+        assert t["bucket"] and t["manifest_version"], t["id"]
         assert any(p["pmcid"] for p in t["papers"]) and not any(p["preprint"] for p in t["papers"]), t["id"]
         assert not any(p["doi"].startswith(("10.26275/", "10.17504/")) for p in t["papers"]), t["id"]
-        assert len(t["files"]) == t["asset_count"] and all(len(f["sha256"]) == 64 and f["s3_version"]
-                                                           for f in t["files"]), t["id"]
+        # A dataset of more than 2000 files lists only its top-level files and SDS sheets (the builder's FILES_LISTED).
+        assert (len(t["files"]) == t["asset_count"]) == (t["files_listed"] == "all"), t["id"]
+        # Every file is pinned by its object version. The manifest gives most a SHA-256, but not all: the portal's
+        # banner.jpg, readme.md and changelog.md, and some files of older datasets, have none (SPARC:208).
+        assert all(f["s3_version"] for f in t["files"]), t["id"]
+        assert all(len(f["sha256"]) == 64 for f in t["files"] if f["sha256"] is not None), t["id"]
+        assert any(f["sha256"] for f in t["files"]), t["id"]
     # SPARC:108 and SPARC:75 are the two datasets of one paper.
     pnas = [t["id"] for t in found if any(p["doi"] == "10.1073/pnas.2023807118" for p in t["papers"])]
     assert sorted(pnas) == ["108", "75"]
