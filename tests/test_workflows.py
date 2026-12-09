@@ -158,3 +158,66 @@ def test_every_input_the_registry_passes_is_declared():
     for name, inputs in passed.items():
         declared = set(yaml.safe_load((WORKFLOWS / name).read_text())[True]["workflow_call"]["inputs"])
         assert inputs <= declared, (name, inputs - declared)
+
+
+def copied_tools() -> dict[str, set[str]]:
+    """For each workflow, the tools it copies out of the checkout to run later from $RUNNER_TEMP: the files of a
+    `cp tools/... "$RUNNER_TEMP/"` line, and one written there with `git show <ref>:tools/<name> >`."""
+    import re
+    found = {}
+    for path in sorted(WORKFLOWS.glob("*.yml")):
+        text, names = path.read_text(), []
+        for line in re.findall(r'^\s*cp (tools/.*) "\$RUNNER_TEMP/?"\s*$', text, flags=re.M):
+            names.append({Path(word).name for word in line.split()})
+        for name in re.findall(r':tools/(\S+?)"? > "\$RUNNER_TEMP/', text):
+            names.append({name})   # written on its own, so it has only itself beside it
+        if names:
+            found[path.name] = names
+    return found
+
+
+def test_a_tool_copied_out_of_the_checkout_has_the_tools_it_imports_beside_it():
+    # encore-registry issue 1149, 2026-12-09: entry.py had come to import roots.py (v0.1.11), and attempt.yml copied
+    # entry.py to $RUNNER_TEMP without it. Every author run that left executed copies failed after the agent had
+    # finished, 82 of them in a day. A copied tool may import another tool only when the same step copies that one.
+    # This reads the imports made on loading; the test after it runs the one command the workflow uses.
+    import ast
+    tools = REPO / "tools"
+    local = {p.stem for p in tools.glob("*.py")} | {p.name for p in tools.iterdir() if (p / "__init__.py").is_file()}
+    found = copied_tools()
+    assert "entry.py" in set().union(*found["attempt.yml"]), "the test no longer reads the cp line"
+    for workflow, groups in found.items():
+        for group in groups:
+            for name in sorted(n for n in group if n.endswith(".py")):
+                imported, nodes = set(), [ast.parse((tools / name).read_text())]
+                while nodes:   # the imports made when the file is loaded; one inside a function waits for its command
+                    node = nodes.pop()
+                    if isinstance(node, ast.Import):
+                        imported |= {alias.name.split(".")[0] for alias in node.names}
+                    elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+                        imported.add(node.module.split(".")[0])
+                    elif not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+                        nodes.extend(ast.iter_child_nodes(node))
+                missing = {m for m in imported & local if f"{m}.py" not in group}
+                assert not missing, f"{workflow} copies {name} without {sorted(missing)}, which it imports"
+
+
+def test_the_copied_entry_tool_hashes_an_entry_from_the_runners_temp_folder(tmp_path):
+    # The step "Name what the author's last run of the entry was made from", as the runner has it: the tools the
+    # workflow copies, alone in a folder outside any checkout, hashing an entry of the checkout they are run in.
+    import shutil
+    import sys
+    temp, work = tmp_path / "_temp", tmp_path / "work"
+    temp.mkdir()
+    group = next(g for g in copied_tools()["attempt.yml"] if "entry.py" in g)
+    for name in group:
+        shutil.copy(REPO / "tools" / name, temp / name)
+    entry = work / "entries" / "x-2020"
+    entry.mkdir(parents=True)
+    (entry / "entry.yaml").write_text("name: x-2020\n")
+    subprocess.run(["git", "init", "-q"], cwd=work, check=True)
+    env = {k: v for k, v in os.environ.items() if k not in ("ENCORE_REGISTRY", "PYTHONPATH")}
+    ran = subprocess.run([sys.executable, str(temp / "entry.py"), "hash", "entries/x-2020"], cwd=work, env=env,
+                         capture_output=True, text=True)
+    assert ran.returncode == 0, ran.stderr
+    assert len(ran.stdout.strip()) == 64
