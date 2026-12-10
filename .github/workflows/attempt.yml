@@ -69,6 +69,12 @@ on:
       replicate:
         type: string
         default: ""
+      # A canary run: the workflow as an author's run has it, with tools/canary_agent.py in the agent's place and
+      # no push at the end. It costs no agent session and leaves the registry as it was. For a change to this
+      # workflow or to the tools its steps use, before the registry moves to it (docs/canary.md).
+      canary:
+        type: boolean
+        default: false
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN:
         required: false
@@ -90,7 +96,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: attempt-${{ inputs.paper || inputs.dataset || inputs.dandiset }}${{ inputs.replicate && format('-{0}', inputs.replicate) || '' }}
+  group: ${{ inputs.canary && 'canary' || 'attempt' }}-${{ inputs.paper || inputs.dataset || inputs.dandiset }}${{ inputs.replicate && format('-{0}', inputs.replicate) || '' }}
   cancel-in-progress: false
 
 env:
@@ -101,6 +107,7 @@ env:
   VERSION: ${{ inputs.version }}
   REPLICATE: ${{ inputs.replicate }}
   REGISTRY: ${{ inputs.registry }}
+  CANARY: ${{ inputs.canary }}
   CLAUDE_CODE_VERSION: 2.1.284
   # The tools the agent may use without asking. With CLAUDE_CODE_SUBPROCESS_ENV_SCRUB set, Claude
   # Code forces permission mode `default`, so this list and --permission-prompts none decide what
@@ -291,7 +298,7 @@ jobs:
           echo "PAPER_DOI=$(python tools/paper_records.py doi "$FOLDER")" >> "$GITHUB_ENV"
           # The workflow's own tools, copied before the agent can change the checkout. roots.py goes with entry.py,
           # which imports it (tests/test_workflows.py holds every copied tool to this).
-          cp tools/transcript.py tools/progress.py tools/flagged.py tools/get_papers.sh tools/blind.sh tools/entry.py tools/roots.py "$RUNNER_TEMP/"
+          cp tools/transcript.py tools/progress.py tools/flagged.py tools/get_papers.sh tools/blind.sh tools/entry.py tools/roots.py tools/canary_agent.py "$RUNNER_TEMP/"
 
       - name: Put the dataset's files in place, for an archive that needs credentials
         if: inputs.role != 'recorder'
@@ -440,6 +447,7 @@ jobs:
           [ "$HAS_KEY" = true ] || { echo "::error::API-UNAVAILABLE: no ANTHROPIC_API_KEY_CREDITS or ANTHROPIC_API_KEY secret"; exit 1; }
 
       - name: Check the token, the permission mode and the agent's shell
+        if: ${{ !inputs.canary }}   # a canary run starts no agent, and so reads no token
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ steps.acct.outputs.account != 'api' && (steps.acct.outputs.account == 'unverified' && secrets.CLAUDE_CODE_OAUTH_TOKEN_UNVERIFIED || secrets.CLAUDE_CODE_OAUTH_TOKEN) || '' }}
           ANTHROPIC_API_KEY: ${{ steps.acct.outputs.account == 'api' && (secrets.ANTHROPIC_API_KEY_CREDITS || secrets.ANTHROPIC_API_KEY) || '' }}
@@ -505,11 +513,13 @@ jobs:
           # The registry's published record of earlier attempts, kept from a blind author (tools/blind.sh).
           not_tools=$NOT_TOOLS
           [[ "$ROLE" != author* ]] || not_tools+=",WebFetch(domain:encorescience.org),WebFetch(domain:catalystneuro.github.io),WebFetch(domain:encorescience.github.io)"
-          claude -p "$(cat "$RUNNER_TEMP/prompt.md")" \
-            --model "$MODEL" \
-            --output-format stream-json --verbose --forward-subagent-text \
-            --permission-prompts none --allowedTools "$TOOLS" --disallowedTools "$not_tools" \
-            2> "$RUNNER_TEMP/stderr.txt" | tee "$RUNNER_TEMP/run.jsonl" | python "$RUNNER_TEMP/progress.py"
+          agent=(claude -p "$(cat "$RUNNER_TEMP/prompt.md")"
+            --model "$MODEL"
+            --output-format stream-json --verbose --forward-subagent-text
+            --permission-prompts none --allowedTools "$TOOLS" --disallowedTools "$not_tools")
+          # A canary run: the stand-in, which writes what an author's session leaves and prints the same stream.
+          [ "$CANARY" != true ] || agent=(python "$RUNNER_TEMP/canary_agent.py" "$FOLDER" "$ROLE" --model "$MODEL")
+          "${agent[@]}" 2> "$RUNNER_TEMP/stderr.txt" | tee "$RUNNER_TEMP/run.jsonl" | python "$RUNNER_TEMP/progress.py"
           status=$?
           echo "claude exited with $status"
           tail -c 2000 "$RUNNER_TEMP/stderr.txt" || true
@@ -536,7 +546,7 @@ jobs:
           fi
 
       - name: Keep the author's executed copies for its next session
-        if: always() && steps.aown.outputs.hash != ''
+        if: always() && steps.aown.outputs.hash != '' && !inputs.canary   # a stand-in's copies are no one's next session
         uses: actions/cache/save@v4
         with:
           path: |
@@ -592,6 +602,19 @@ jobs:
             --report "$out/transcripts/$FOLDER/$ROLE-report.md" --title "$name"
           rm -f "$RUNNER_TEMP/run.jsonl"
           cat "$out/transcripts/$FOLDER/$ROLE-report.md" >> "$GITHUB_STEP_SUMMARY"
+
+      # A canary run passes only when the steps after the agent read what the stand-in left: a step that finds
+      # nothing to do also succeeds.
+      - name: Check that a canary run's steps did their work
+        if: ${{ always() && inputs.canary }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/out"
+          [ -n "${{ steps.aown.outputs.hash }}" ] || { echo "::error::Canary: the stamp of the stand-in's clean run was not read"; exit 1; }
+          grep -q "^diff --git a/entries/$FOLDER/entry.yaml" "$out/changes.patch" || { echo "::error::Canary: the stand-in's entry is not in the changes"; exit 1; }
+          [ "$(wc -l < "$out/transcripts/$FOLDER/$ROLE.md")" -gt 2 ] || { echo "::error::Canary: the transcript is empty"; exit 1; }
+          grep -q "Canary run of the author's role" "$out/transcripts/$FOLDER/$ROLE-report.md" || { echo "::error::Canary: the report is not the stand-in's last message"; exit 1; }
+          echo "Canary run: the steps after the agent read the stand-in's entry, stamp and stream" >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         if: always()
@@ -677,6 +700,10 @@ jobs:
           for f in out/transcripts/*/*.md; do [ "$(wc -l < "$f")" -gt 2 ] || rm "$f"; done
           cp -r out/transcripts . && git add transcripts
           if git diff --cached --quiet; then echo "Nothing to commit"; exit 0; fi
+          # A canary run stops here, with what it would have committed listed and nothing pushed.
+          if [ "$CANARY" = true ]; then
+            git diff --cached --stat; echo "Canary run: not committed, not pushed" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0
+          fi
           git -c user.name='github-actions[bot]' -c user.email='github-actions[bot]@users.noreply.github.com' \
             commit -m "Agent run on $FOLDER: $ROLE (${{ needs.run.result }})" \
             -m "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \

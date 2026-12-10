@@ -9,6 +9,7 @@ This repository holds the protocol that Encore runs to test a paper's claims aga
 | `docs/protocol.md` | The protocol: the roles, their order and the criteria each one applies. |
 | `docs/agents/` | The prompt each agent role is given. |
 | `docs/outside-runs.md` | How a whole attempt is made from encore-runner, or another organization's fork of it with its own Claude account, and taken into the registry. |
+| `docs/canary.md` | A run of the author's workflow with a stand-in for the agent, which costs no session and writes nothing: for a change to the workflow or its tools, before a registry moves to it. |
 | `schemas/` | The schemas of the claims, attempts and entries the protocol writes. |
 | `tools/` | The code a run uses: prompt assembly, entry execution, the claims check, transcript cleaning and the archive adapters. `tools/roots.py` says where the protocol and the records are. |
 | `encore_science/` | The `encore` command-line tool, published on PyPI as `encore-science`. The package carries `docs/`, `schemas/` and `tools/`. |
@@ -21,7 +22,7 @@ The registry holds the records and names the protocol version it uses in its `pr
 The `encore-science` package carries the protocol. Installing a version of it installs that version's `docs/`, `schemas/` and `tools/`:
 
 ```
-pip install "encore-science @ git+https://github.com/encorescience/encore-protocol@v0.1.11"
+pip install "encore-science @ git+https://github.com/encorescience/encore-protocol@v0.1.12"
 encore protocol                              # where the installed protocol is
 encore tool entry.py check entries/<name>    # run one of its tools on the registry checkout you are in
 ENCORE_PROTOCOL=~/dev/encore-protocol encore tool entry.py check entries/<name>

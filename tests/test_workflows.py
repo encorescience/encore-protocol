@@ -221,3 +221,68 @@ def test_the_copied_entry_tool_hashes_an_entry_from_the_runners_temp_folder(tmp_
                          capture_output=True, text=True)
     assert ran.returncode == 0, ran.stderr
     assert len(ran.stdout.strip()) == 64
+
+
+def test_a_canary_run_starts_no_agent_and_pushes_nothing():
+    # docs/canary.md: with the input `canary`, the author's run has tools/canary_agent.py in the agent's place, reads
+    # no token, keeps nothing for a next session, and its commit job stops before the commit and the push.
+    import yaml
+    workflow = yaml.safe_load((WORKFLOWS / "attempt.yml").read_text())
+    assert workflow[True]["workflow_call"]["inputs"]["canary"] == {"type": "boolean", "default": False}
+    assert workflow["env"]["CANARY"] == "${{ inputs.canary }}"
+    assert workflow["concurrency"]["group"].startswith("${{ inputs.canary && 'canary' || 'attempt' }}-")
+    steps = {s.get("name"): s for s in workflow["jobs"]["run"]["steps"]}
+    assert steps["Check the token, the permission mode and the agent's shell"]["if"] == "${{ !inputs.canary }}"
+    assert "!inputs.canary" in steps["Keep the author's executed copies for its next session"]["if"]
+    run = steps["Run the agent"]["run"]
+    assert '[ "$CANARY" != true ] || agent=(python "$RUNNER_TEMP/canary_agent.py" "$FOLDER" "$ROLE" --model "$MODEL")' in run
+    assert run.index("agent=(claude -p") < run.index('[ "$CANARY" != true ]') < run.index('"${agent[@]}" 2>')
+    assert "canary_agent.py" in next(g for g in copied_tools()["attempt.yml"] if "entry.py" in g)
+    assert steps["Check that a canary run's steps did their work"]["if"] == "${{ always() && inputs.canary }}"
+    commit = workflow["jobs"]["commit"]["steps"][-1]["run"]
+    stop = commit.index('if [ "$CANARY" = true ]; then')
+    assert commit.index("git diff --cached --quiet") < stop < commit.index("commit -m") < commit.index("git push origin")
+    assert "exit 0" in commit[stop:commit.index("commit -m")]
+
+
+def test_the_stand_in_leaves_what_the_steps_after_the_agent_read(tmp_path):
+    # The stand-in, copied to the runner's temp folder with the other tools, run in a registry's checkout with the
+    # protocol laid over it and no history (a blind author's has none): the entry, the stamp of a clean run made
+    # from its hash, and a stream that is not flagged, has a transcript, and ends in the stand-in's report.
+    import json
+    import shutil
+    import sys
+    temp, work = tmp_path / "_temp", tmp_path / "work"
+    temp.mkdir()
+    for name in next(g for g in copied_tools()["attempt.yml"] if "entry.py" in g):
+        shutil.copy(REPO / "tools" / name, temp / name)
+    (work / "tools").mkdir(parents=True)
+    for name in ("entry.py", "roots.py"):
+        shutil.copy(REPO / "tools" / name, work / "tools" / name)
+    (work / "protocol.lock").write_text("v0.0.0\n")
+    env = {k: v for k, v in os.environ.items() if k not in ("ENCORE_REGISTRY", "PYTHONPATH")}
+    def run(*args, **kwargs):
+        return subprocess.run([sys.executable, *map(str, args)], cwd=work, env=env, capture_output=True, text=True, **kwargs)
+    ran = run(temp / "canary_agent.py", "x-2020", "author", "--model", "claude-opus-5-5")
+    assert ran.returncode == 0, ran.stderr
+    (temp / "run.jsonl").write_text(ran.stdout)
+    events = [json.loads(line) for line in ran.stdout.splitlines()]
+    assert [e["type"] for e in events] == ["system", "assistant", "user", "assistant", "result"]
+    # The step "Name what the author's last run of the entry was made from".
+    hashed = run(temp / "entry.py", "hash", "entries/x-2020")
+    assert hashed.returncode == 0, hashed.stderr
+    assert json.loads((work / "executed/x-2020/.clean-run.json").read_text())["hash"] == hashed.stdout.strip()
+    # "Check whether the account flagged the run", and "Export the transcript and collect the changes".
+    (temp / "stderr.txt").write_text(ran.stderr)
+    flagged = run(temp / "flagged.py", temp / "run.jsonl", temp / "stderr.txt", "--model", "claude-opus-5-5")
+    assert flagged.returncode == 0, flagged.stdout
+    made = run(temp / "transcript.py", temp / "run.jsonl", temp / "author.md", "--omit", "paper/",
+               "--report", temp / "author-report.md", "--title", "x-2020 · author · run 1")
+    assert made.returncode == 0, made.stderr
+    assert len((temp / "author.md").read_text().splitlines()) > 2
+    assert "Canary run of the author's role" in (temp / "author-report.md").read_text()
+    progress = run(temp / "progress.py", input=ran.stdout)
+    assert progress.returncode == 0, progress.stderr
+    # Another role has no canary.
+    assert run(temp / "canary_agent.py", "x-2020", "verifier-1").returncode == 2
+
