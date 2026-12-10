@@ -289,8 +289,9 @@ jobs:
           # The paper's datasets, read now: a verifier's step removes the repository before the papers are fetched.
           echo "DATASETS=$(python tools/paper_records.py datasets "$FOLDER" --available | paste -sd, -)" >> "$GITHUB_ENV"
           echo "PAPER_DOI=$(python tools/paper_records.py doi "$FOLDER")" >> "$GITHUB_ENV"
-          # The workflow's own tools, copied before the agent can change the checkout.
-          cp tools/transcript.py tools/progress.py tools/flagged.py tools/get_papers.sh tools/blind.sh tools/entry.py "$RUNNER_TEMP/"
+          # The workflow's own tools, copied before the agent can change the checkout. roots.py goes with entry.py,
+          # which imports it (tests/test_workflows.py holds every copied tool to this).
+          cp tools/transcript.py tools/progress.py tools/flagged.py tools/get_papers.sh tools/blind.sh tools/entry.py tools/roots.py "$RUNNER_TEMP/"
 
       - name: Put the dataset's files in place, for an archive that needs credentials
         if: inputs.role != 'recorder'
