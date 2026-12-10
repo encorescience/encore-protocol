@@ -234,6 +234,10 @@ def test_a_canary_run_starts_no_agent_and_pushes_nothing():
     steps = {s.get("name"): s for s in workflow["jobs"]["run"]["steps"]}
     assert steps["Check the token, the permission mode and the agent's shell"]["if"] == "${{ !inputs.canary }}"
     assert "!inputs.canary" in steps["Keep the author's executed copies for its next session"]["if"]
+    # The paper store's key is the `papers` environment's, which a registry gives to main only (the first trial,
+    # from a pull request, was refused there): a canary run takes no environment and fetches no paper.
+    assert workflow["jobs"]["run"]["environment"] == "${{ !inputs.canary && 'papers' || '' }}"
+    assert steps["Put the papers under paper/"]["if"] == "inputs.role != 'recorder' && !inputs.canary"
     run = steps["Run the agent"]["run"]
     assert '[ "$CANARY" != true ] || agent=(python "$RUNNER_TEMP/canary_agent.py" "$FOLDER" "$ROLE" --model "$MODEL")' in run
     assert run.index("agent=(claude -p") < run.index('[ "$CANARY" != true ]') < run.index('"${agent[@]}" 2>')

@@ -120,7 +120,9 @@ env:
 jobs:
   run:
     runs-on: ubuntu-latest
-    environment: papers
+    # The paper store's key is the `papers` environment's, which a registry gives to its main branch only. A canary
+    # run is made from a pull request, takes no environment and fetches no paper.
+    environment: ${{ !inputs.canary && 'papers' || '' }}
     # GitHub's most for a job. The agent step has 300 of it; a verifier's notebooks run before it (up to
     # 60 minutes each, tools/entry.py), so an entry with long notebooks leaves its verifier less time.
     timeout-minutes: 360
@@ -366,7 +368,7 @@ jobs:
           ls -la "$RUNNER_TEMP/work"
 
       - name: Put the papers under paper/
-        if: inputs.role != 'recorder'
+        if: inputs.role != 'recorder' && !inputs.canary
         env:
           PAPERS_DEPLOY_KEY: ${{ secrets.PAPERS_DEPLOY_KEY }}
           ENCORE_PAPERS_REPO: ${{ inputs.papers_repo }}

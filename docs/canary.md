@@ -14,11 +14,13 @@ the same step, in a few minutes, before the registry moves to the version.
 
 ## What it runs
 
-`attempt.yml` takes the input `canary: true`, for the author's role. The run then differs from an attempt in five
+`attempt.yml` takes the input `canary: true`, for the author's role. The run then differs from an attempt in seven
 places:
 
 | Step | In a canary run |
 |---|---|
+| The job's environment | None. An attempt's job has the `papers` environment, which holds the paper store's key and which a registry gives to its main branch only. A canary run is made from a pull request. |
+| Put the papers under paper/ | Skipped. Without the key there is no paper to fetch, and the stand-in reads none. |
 | Check the token, the permission mode and the agent's shell | Skipped. No agent starts, so no token is read. |
 | Run the agent | Runs `tools/canary_agent.py`, from the copy in the runner's temp folder. |
 | Keep the author's executed copies for its next session | Skipped. The stand-in's copies are not kept. |
@@ -37,6 +39,7 @@ A canary run has a concurrency group of its own, so it never waits for an attemp
 - Only the author's role has a canary. The verifier's steps (running the entry's notebooks, packaging the
   materials), the recorder's and those of `papers.yml` are not covered.
 - The agent itself, its sandbox and its token are not exercised.
+- The paper store is not read (`tools/get_papers.sh`).
 - The commit job's push is not exercised.
 
 ## In a registry
@@ -56,5 +59,5 @@ jobs:
     secrets: inherit
 ```
 
-The paper is any paper with a claims file on main and its paper in the paper store. With `account: unverified` the
+The paper is any paper with a claims file on main. With `account: unverified` the
 run also takes the step that looks for a flag in the stream.
