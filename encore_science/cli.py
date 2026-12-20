@@ -21,6 +21,7 @@ import urllib.request
 from pathlib import Path
 
 from . import __version__
+from .codex import ASTRA
 from .run import Dataset, Run, Stop, dataset_of, slug
 
 REPO = "encorescience/encore-registry"
@@ -37,9 +38,12 @@ def check(args) -> int:
     if state.is_file():
         saved = json.loads(state.read_text())
         dataset = Dataset(**saved["dataset"])
+        if args.model and args.model != saved["model"]:
+            raise Stop(f"This run uses {saved['model']}. Choose a new --out to change models.")
+        args.model = saved["model"]
     else:
         dataset = dataset_of(args.data, args.version or ("draft" if args.draft else ""))
-    run = Run(out, dataset, args.paper, args.doi, args.title, args.full, args.model, args.ref, sandbox=not args.no_sandbox)
+    run = Run(out, dataset, args.paper, args.doi, args.title, args.full, args.model or MODEL, args.ref, sandbox=not args.no_sandbox)
     report = run.go()
     print(f"\n{report.read_text()}\nReport: {report}")
     return 0
@@ -150,9 +154,9 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--draft", action="store_true", help="for a DANDI dataset: use its draft")
     c.add_argument("--version", dest="version", help="for an archive dataset: the version to use")
     c.add_argument("--out", help="where the run and its report go (default: ./encore-<name>-<date>)")
-    c.add_argument("--model", default=MODEL)
+    c.add_argument("--model", help=f"{ASTRA} for Codex or a Claude model (default {MODEL})")
     c.add_argument("--ref", default="main", help="the registry's branch or tag to copy; the protocol comes at the version its protocol.lock names")
-    c.add_argument("--no-sandbox", action="store_true", help="run the agents' commands outside Claude Code's sandbox")
+    c.add_argument("--no-sandbox", action="store_true", help="run the agents' commands outside the agent sandbox")
     c.set_defaults(func=check)
 
     s = sub.add_parser("status", help="how far a run has got")
