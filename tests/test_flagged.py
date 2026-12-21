@@ -11,7 +11,7 @@ sys.path.insert(0, str(REPO / "tools"))
 
 import flagged  # noqa: E402
 
-MODEL = "claude-opus-5-5"
+MODEL = "claude-opus-5-6"
 
 
 def assistant(model=MODEL, stop="end_turn", parent=None):
@@ -61,7 +61,7 @@ def test_a_response_stopped_by_a_safety_classifier_is_flagged():
 
 def test_claude_codes_flag_messages_are_flagged_and_other_errors_are_not():
     flag = json.dumps({"type": "result", "is_error": True,
-                       "result": "API Error: Opus 5.5's safeguards flagged this message."})
+                       "result": "API Error: Opus 5.6's safeguards flagged this message."})
     limit = json.dumps({"type": "result", "is_error": True, "result": "Claude AI usage limit reached"})
     report = json.dumps({"type": "result", "is_error": False, "result": "Two sessions were flagged as duplicates."})
     assert flagged.reasons([flag], "", MODEL)

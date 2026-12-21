@@ -38,7 +38,7 @@ on:
         required: true
       model:
         type: string
-        default: claude-opus-5-5
+        default: claude-opus-5-6
       account:
         type: string
         default: verified
@@ -96,7 +96,7 @@ env:
   ACCOUNT: ${{ inputs.account || 'verified' }}
   REPLICATE: ${{ inputs.replicate }}
   REGISTRY: ${{ inputs.registry }}
-  CLAUDE_CODE_VERSION: 2.1.284
+  CLAUDE_CODE_VERSION: 2.1.354
   # The tools the agent may use without asking. With CLAUDE_CODE_SUBPROCESS_ENV_SCRUB set, Claude
   # Code forces permission mode `default`, so this list and --permission-prompts none decide what
   # runs: anything else is refused.
