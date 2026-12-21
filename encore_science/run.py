@@ -1,18 +1,16 @@
-"""One `encore check`: the registry's protocol run on a dataset, on this machine, with the user's own Claude login.
+"""One `encore check`: the registry's protocol run on a dataset, on this machine, with the user's own agent login.
 
 A run lives in its output directory:
 
     <out>/registry/      a copy of the registry, on a branch of its own: the protocol, the prompts, the tools,
                          and what the run writes (claims, entry, attempt record, transcripts)
     <out>/registry/paper the paper's text and PDF; never committed
-    <out>/logs/          each role's stream from Claude Code (<role>.jsonl)
+    <out>/logs/          each role's event stream (<role>.jsonl)
     <out>/work-<role>/   what a verifier is given, outside the registry
     <out>/state.json     which roles are done; a second `encore check` with the same --out goes on from there
     <out>/report.md      the outcome of every claim and the findings about the data
 
-Each role is one `claude -p` with the same prompt, tools and limits as in the registry's workflows
-(.github/workflows/attempt.yml and papers.yml), in Claude Code's sandbox: its commands may write only inside the
-run's directory and reach only the hosts in NETWORK.
+Each role uses a fresh Claude Code or Codex process.
 """
 
 from __future__ import annotations
@@ -27,6 +25,8 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
+
+from . import codex
 
 REPO_URL = "https://github.com/encorescience/encore-registry.git"
 PROTOCOL_URL = "https://github.com/encorescience/encore-protocol.git"
@@ -355,19 +355,35 @@ class Run:
         return subprocess.run(args, cwd=self.registry, check=True, capture_output=True, text=True,
                               env=self.env()).stdout
 
-    def claude(self, role: str, prompt: str, cwd: Path) -> int:
+    def agent(self, role: str, prompt: str, cwd: Path) -> int:
         """Run one role and keep its stream; print one line per step as it goes."""
-        if shutil.which("claude") is None:
-            raise Stop("Claude Code is not installed: see https://docs.claude.com/en/docs/claude-code")
         stream = self.logs / f"{role}.jsonl"
-        cmd = ["claude", "-p", prompt, "--model", self.model, "--output-format", "stream-json", "--verbose",
-               "--forward-subagent-text", "--permission-prompts", "none", "--allowedTools", TOOLS,
-               "--disallowedTools", NOT_TOOLS, "--settings", self.settings(cwd)]
+        astra = self.model == codex.ASTRA
+        env = self.env()
+        if astra:
+            if not shutil.which("codex"):
+                raise Stop("Install the Codex CLI and run codex login to use Astra.")
+            # Older pinned prompts name Claude Code explicitly in their provenance instructions.
+            prompt = prompt.replace("Claude Code", "Codex CLI")
+            # Keep archive credentials and unrelated provider tokens out of the agent process.
+            env = {k: v for k, v in env.items() if k in (
+                "PATH", "HOME", "USER", "LANG", "TMPDIR", "CODEX_HOME", "ENCORE_REGISTRY", "ENCORE_LOCAL_DATA")}
+            cmd = ["codex", "exec", "--model", self.model, "--json", "--ephemeral", "--ignore-user-config",
+                   "--skip-git-repo-check", "--sandbox", "workspace-write" if self.sandbox else "danger-full-access",
+                   "--", prompt]
+        else:
+            if shutil.which("claude") is None:
+                raise Stop("Claude Code is not installed: see https://docs.claude.com/en/docs/claude-code")
+            cmd = ["claude", "-p", prompt, "--model", self.model, "--output-format", "stream-json", "--verbose",
+                   "--forward-subagent-text", "--permission-prompts", "none", "--allowedTools", TOOLS,
+                   "--disallowedTools", NOT_TOOLS, "--settings", self.settings(cwd)]
         progress = subprocess.Popen([sys.executable, str(self.registry / "tools" / "progress.py")],
                                     stdin=subprocess.PIPE, text=True)
         with stream.open("w") as log, open(self.logs / f"{role}.stderr", "w") as err:
-            agent = subprocess.Popen(cmd, cwd=cwd, env=self.env(), stdout=subprocess.PIPE, stderr=err, text=True)
-            for line in agent.stdout:
+            agent = subprocess.Popen(cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=err, text=True)
+            events = codex.Stream()
+            lines = events.read(agent.stdout, prompt, err) if astra else agent.stdout
+            for line in lines:
                 log.write(line)
                 log.flush()
                 try:
@@ -375,10 +391,13 @@ class Run:
                     progress.stdin.flush()
                 except BrokenPipeError:
                     pass
-            agent.wait()
+            status = agent.wait()
+            if astra and not events.completed:
+                print("Codex did not complete the turn.", file=err)
+                status = status or 1
         progress.stdin.close()
         progress.wait()
-        return agent.returncode
+        return status
 
     def transcript(self, role: str) -> None:
         dest = self.registry / "transcripts" / self.key
@@ -407,7 +426,7 @@ class Run:
             cwd = self.verifier_package(role)
         self.state["roles"][role] = {"status": "running", "started": now()}
         self.save()
-        code = self.claude(role, self.prompt(role), cwd)
+        code = self.agent(role, self.prompt(role), cwd)
         self.transcript(role)
         self.commit(role)
         self.state["roles"][role].update(status="success" if code == 0 else "failed", finished=now())
@@ -415,17 +434,18 @@ class Run:
         if code != 0:
             tail = (self.logs / f"{role}.stderr").read_text()[-800:]
             limit = "limit" in tail.lower() or "limit" in (self.logs / f"{role}.jsonl").read_text()[-3000:].lower()
-            raise Stop(f"{role} stopped (Claude Code exited with {code})."
+            client = "Codex" if self.model == codex.ASTRA else "Claude Code"
+            raise Stop(f"{role} stopped ({client} exited with {code})."
                        + (" It looks like a usage limit: run the same command again once it resets, and the run "
                           "goes on from this role." if limit else f" The end of its log:\n{tail}"))
         say(f"{role}: done")
 
     def sandboxed(self, command: str, cwd: Path, name: str) -> None:
-        """Run one shell command of ours inside the same sandbox as the agents, by asking Claude Code to run it:
+        """Run one shell command of ours inside the same sandbox as the agents, by asking the selected agent to run it:
         the notebooks it executes were written by an agent."""
         prompt = (f"Use the Bash tool to run exactly this command, once, and wait for it to finish:\n\n{command}\n\n"
                   "Then reply with only the last line it printed and its exit status.")
-        if self.claude(name, prompt, cwd) != 0:
+        if self.agent(name, prompt, cwd) != 0:
             raise Stop(f"Running `{command}` failed; see {self.logs / (name + '.jsonl')}.")
 
     def verifier_package(self, role: str) -> Path:

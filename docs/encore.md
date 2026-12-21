@@ -2,7 +2,7 @@
 
 Encore checks a dataset against the paper it came from. AI agents read the paper, write down each of its claims and how to test it, and then test the claims on the data, without being able to change them. You get back what came of each claim and, often more useful, what the run found wrong with the data along the way: units that do not match, metadata that is missing, data the paper describes but the files do not hold.
 
-It runs on your own machine, with your own Claude login, on a dataset in any of three places:
+It runs on your own machine, with your own Claude or ChatGPT login, on a dataset in any of three places:
 
 ```
 pip install encore-science
@@ -16,7 +16,8 @@ Encore follows the same protocol ([protocol.md](https://github.com/encorescience
 
 ## Requirements
 
-- [Claude Code](https://docs.claude.com/en/docs/claude-code), signed in to a Claude account or with an API key. Encore uses whatever login Claude Code has, and the run counts against that account's usage.
+- For the default Opus 5.5 runs, [Claude Code](https://docs.claude.com/en/docs/claude-code), signed in to a Claude account or with an API key. Encore uses whatever login Claude Code has, and the run counts against that account's usage.
+- For Astra 6.3 runs, the Codex CLI signed in with `codex login` to a ChatGPT account with access to `gpt-6.3-astra`. Claude Code is optional for these runs.
 - Python 3.10 or later, and git.
 - The paper, as a PDF or a text file. Encore takes the DOI from the PDF; give `--doi` when it does not show one. A preprint is fine.
 
@@ -25,8 +26,16 @@ The default model needs Claude Code 2.1.354 or later; `claude update` brings it 
 ## Checking a dataset
 
 ```
-encore check DATA --paper PAPER [--doi DOI] [--title TITLE] [--full] [--out DIR]
+encore check DATA --paper PAPER [--doi DOI] [--title TITLE] [--full] [--out DIR] [--model MODEL]
 ```
+
+To use Astra 6.3 for every role, including verification with `--full`, run
+
+```
+encore check ./nwb/ --paper paper.pdf --model gpt-6.3-astra --out ./astra-check
+```
+
+Resuming a check reuses its saved model. Pick a separate `--out` directory to compare models on the same data.
 
 A quick check, the default, has three agents in turn: a reader writes the claims file from the paper, a second reader checks it, and an author tests the claims on the data. It takes one to three hours. `--full` adds two rounds of verification, in which an independent agent checks the author's work, and takes several hours more.
 
@@ -44,7 +53,11 @@ encore status [DIR]      # which roles are done, and what the running one is doi
 
 ## Agent permissions
 
-Each agent is Claude Code, run with the same prompt, tools and limits as in the registry. Its commands run in Claude Code's sandbox: they may write only inside the run's directory (and the package caches), and reach only the archives, Python's package index, GitHub and doi.org. A local dataset is read in place and never changed. `--no-sandbox` turns the sandbox off, for a machine where it cannot run; use it only on data and a machine you are comfortable with.
+By default, each agent is Claude Code, run with the same prompt, tools and limits as in the registry. Its commands run in Claude Code's sandbox: they may write only inside the run's directory (and the package caches), and reach only the archives, Python's package index, GitHub and doi.org. A local dataset is read in place.
+
+Astra uses a fresh Codex session per role with the workspace-write sandbox. Shell network access is off by default, so use local data and preinstalled dependencies. Downloads from archives and package installs can fail. Keep source data outside the writable run directory.
+
+For either client, `--no-sandbox` turns the sandbox off, for a machine where it cannot run; use it only on data and a machine you are comfortable with.
 
 ## The registry's queue
 
