@@ -375,7 +375,7 @@ def main() -> int:
     parser.add_argument("role", choices=ROLES)
     parser.add_argument("target", help="a paper key (a dataset, for paper-match)")
     parser.add_argument("dest", nargs="?", type=Path)
-    parser.add_argument("--model", default="claude-opus-5-5")
+    parser.add_argument("--model", default="claude-opus-5-6")
     parser.add_argument("--version", help="the dataset version the author should use, e.g. draft")
     parser.add_argument("--replicate", action="store_true", help="the run is a replicate's (docs/replicates.md)")
     args = parser.parse_args()

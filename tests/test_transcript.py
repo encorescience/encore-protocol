@@ -26,7 +26,7 @@ def result(id_, text):
 
 
 RUN = [
-    {"type": "system", "subtype": "init", "model": "claude-opus-5-5", "permissionMode": "dontAsk", "tools": ["Bash"]},
+    {"type": "system", "subtype": "init", "model": "claude-opus-5-6", "permissionMode": "dontAsk", "tools": ["Bash"]},
     {"type": "user", "message": {"content": "Attempt dandiset 000001.<system-reminder>private context</system-reminder>"}},
     {"type": "assistant", "message": {"content": [{"type": "thinking", "thinking": "secret reasoning"},
                                                   {"type": "text", "text": "Reading the paper first."}]}},

@@ -20,6 +20,8 @@ Encore follows the same protocol ([protocol.md](https://github.com/encorescience
 - Python 3.10 or later, and git.
 - The paper, as a PDF or a text file. Encore takes the DOI from the PDF; give `--doi` when it does not show one. A preprint is fine.
 
+The default model needs Claude Code 2.1.354 or later; `claude update` brings it up to date. An older version runs the model with settings that are not its own (a higher effort and a shorter limit on output).
+
 ## Checking a dataset
 
 ```

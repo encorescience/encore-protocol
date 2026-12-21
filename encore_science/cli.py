@@ -24,7 +24,7 @@ from . import __version__
 from .run import Dataset, Run, Stop, dataset_of, slug
 
 REPO = "encorescience/encore-registry"
-MODEL = "claude-opus-5-5"
+MODEL = "claude-opus-5-6"
 
 
 def check(args) -> int:
