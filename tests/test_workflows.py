@@ -267,7 +267,7 @@ def test_the_stand_in_leaves_what_the_steps_after_the_agent_read(tmp_path):
     env = {k: v for k, v in os.environ.items() if k not in ("ENCORE_REGISTRY", "PYTHONPATH")}
     def run(*args, **kwargs):
         return subprocess.run([sys.executable, *map(str, args)], cwd=work, env=env, capture_output=True, text=True, **kwargs)
-    ran = run(temp / "canary_agent.py", "x-2020", "author", "--model", "claude-opus-5-5")
+    ran = run(temp / "canary_agent.py", "x-2020", "author", "--model", "claude-opus-5-6")
     assert ran.returncode == 0, ran.stderr
     (temp / "run.jsonl").write_text(ran.stdout)
     events = [json.loads(line) for line in ran.stdout.splitlines()]
@@ -278,7 +278,7 @@ def test_the_stand_in_leaves_what_the_steps_after_the_agent_read(tmp_path):
     assert json.loads((work / "executed/x-2020/.clean-run.json").read_text())["hash"] == hashed.stdout.strip()
     # "Check whether the account flagged the run", and "Export the transcript and collect the changes".
     (temp / "stderr.txt").write_text(ran.stderr)
-    flagged = run(temp / "flagged.py", temp / "run.jsonl", temp / "stderr.txt", "--model", "claude-opus-5-5")
+    flagged = run(temp / "flagged.py", temp / "run.jsonl", temp / "stderr.txt", "--model", "claude-opus-5-6")
     assert flagged.returncode == 0, flagged.stdout
     made = run(temp / "transcript.py", temp / "run.jsonl", temp / "author.md", "--omit", "paper/",
                "--report", temp / "author-report.md", "--title", "x-2020 · author · run 1")

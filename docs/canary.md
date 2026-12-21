@@ -50,7 +50,7 @@ request that moves the registry to a version runs that version first:
 ```yaml
 jobs:
   canary:
-    uses: encorescience/encore-protocol/.github/workflows/attempt.yml@v0.1.13
+    uses: encorescience/encore-protocol/.github/workflows/attempt.yml@v0.1.14
     with:
       paper: tingley-2021
       role: author

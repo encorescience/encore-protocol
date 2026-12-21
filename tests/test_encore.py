@@ -76,10 +76,10 @@ def test_local_and_remote_datasets_come_from_their_shared_list(local_target):
 def test_a_local_dataset_gets_its_fingerprint_as_its_version(local_target, monkeypatch):
     monkeypatch.setattr(agent_run, "ROOT", REPO)
     monkeypatch.setattr(agent_run, "attempt_of", lambda folder: None)
-    prompt = agent_run.fill("author", "local-smith-2024", "claude-opus-5-5")
+    prompt = agent_run.fill("author", "local-smith-2024", "claude-opus-5-6")
     assert "/data/smith-2024" in prompt and "files-0123456789ab" in prompt
     assert "pinned published version" not in prompt
-    assert "doi:10.1038/72910" in agent_run.fill("claims", "local-smith-2024", "claude-opus-5-5")
+    assert "doi:10.1038/72910" in agent_run.fill("claims", "local-smith-2024", "claude-opus-5-6")
 
 
 def test_only_the_local_dataset_path_may_be_named_in_an_entry(monkeypatch):

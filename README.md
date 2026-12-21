@@ -22,7 +22,7 @@ The registry holds the records and names the protocol version it uses in its `pr
 The `encore-science` package carries the protocol. Installing a version of it installs that version's `docs/`, `schemas/` and `tools/`:
 
 ```
-pip install "encore-science @ git+https://github.com/encorescience/encore-protocol@v0.1.12"
+pip install "encore-science @ git+https://github.com/encorescience/encore-protocol@v0.1.13"
 encore protocol                              # where the installed protocol is
 encore tool entry.py check entries/<name>    # run one of its tools on the registry checkout you are in
 ENCORE_PROTOCOL=~/dev/encore-protocol encore tool entry.py check entries/<name>

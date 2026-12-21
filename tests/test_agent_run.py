@@ -19,8 +19,8 @@ def test_every_role_has_a_prompt(role):
 
 
 def test_the_author_prompt_names_the_target():
-    text = tool.fill("author", "000147", "claude-opus-5-5")
-    assert "on DANDI:000147" in text and "doi:10.7554/elife.74478" in text and "claims/guan-2022.yaml" in text and "claude-opus-5-5" in text
+    text = tool.fill("author", "000147", "claude-opus-5-6")
+    assert "on DANDI:000147" in text and "doi:10.7554/elife.74478" in text and "claims/guan-2022.yaml" in text and "claude-opus-5-6" in text
     assert "{" not in text
 
 
@@ -174,9 +174,9 @@ def test_the_target_paper_follows_the_hand_corrections():
 def test_an_authors_prompt_ends_with_its_time(monkeypatch):
     monkeypatch.setenv("AGENT_TIME_BUDGET_MIN", "60")
     monkeypatch.setenv("AGENT_TIME_LIMIT_MIN", "90")
-    text = tool.fill("author", "001754", "claude-opus-5-5", "draft")
+    text = tool.fill("author", "001754", "claude-opus-5-6", "draft")
     assert "Time: this run started at" in text and "1 h 30 min after it started" in text
-    assert "Time: this run started" not in tool.fill("verifier-1", "001754", "claude-opus-5-5")
+    assert "Time: this run started" not in tool.fill("verifier-1", "001754", "claude-opus-5-6")
 
 
 def test_a_blind_author_sees_no_earlier_attempt_and_it_all_comes_back(tmp_path):
