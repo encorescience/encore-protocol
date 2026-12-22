@@ -1,7 +1,8 @@
 name: Attempt
 
 # A whole attempt on one paper, made from encore-runner or a fork of it (docs/outside-runs.md): the reader's claims
-# and their check (papers.yml), the author, the first verification round, the author's revision, the second round
+# and their check (papers.yml), the author, the reader's answers and the author's run on them when the author asked
+# about the claims file, the first verification round, the author's revision, the second round
 # and the final revision (attempt.yml), a third round when the final revision proposed changes, the reconcile run
 # when the paper has an earlier attempt, and the recorder's notes. Each step starts when the one before it has
 # succeeded, from the state that one left on the caller's own branch, attempt/<paper>, so a failure stops the
@@ -12,9 +13,8 @@ name: Attempt
 # attempt at the end; the registry's intake then checks every run's signature (encore-runner's own workflow does
 # both).
 #
-# Not here yet: the reader's answers to questions the author raises (the roles answer and author-answers), which
-# the registry's queue runner handles for CatalystNeuro's attempts. An attempt whose author asks questions goes on
-# without the answers.
+# The order of the roles is tools/sequence.py's. GitHub needs it written out here, and tests/test_sequence.py holds
+# this file to it.
 
 on:
   workflow_call:
@@ -69,7 +69,7 @@ jobs:
         env:
           FROM: ${{ inputs.from }}
         run: |
-          order="claims claims-check author verifier-1 author-revise-1 verifier-2 author-revise-2 verifier-3 author-revise-3 reconcile recorder"
+          order="claims claims-check author answer author-answers verifier-1 author-revise-1 verifier-2 author-revise-2 verifier-3 author-revise-3 reconcile recorder"
           skip=" "
           if [ -n "$FROM" ]; then
             case " $order " in *" $FROM "*) ;; *) echo "::error::Not a role to start from: '$FROM' (one of: $order)"; exit 1;; esac
@@ -138,8 +138,63 @@ jobs:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       PAPERS_DEPLOY_KEY: ${{ secrets.PAPERS_DEPLOY_KEY }}
 
-  verifier-1:
+  # Whether the author asked a reader about a suspected misreading of the claims file. The questions are read
+  # from the attempt's branch, as the author's run left them.
+  ask:
     needs: [plan, author]
+    if: ${{ !cancelled() && !failure() && !contains(needs.plan.outputs.skip, ' author-answers ') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      questions: ${{ steps.ask.outputs.questions }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: attempt/${{ inputs.paper }}
+          persist-credentials: false
+      - id: ask
+        env:
+          PAPER: ${{ inputs.paper }}
+          FROM: ${{ inputs.from }}
+        run: |
+          pip install -q --no-cache-dir pyyaml
+          python - <<'PY' >> "$GITHUB_OUTPUT"
+          import os, pathlib, yaml
+          path = pathlib.Path("questions") / f"{os.environ['PAPER']}.yaml"
+          asked = (yaml.safe_load(path.read_text()) or []) if path.is_file() else []
+          asked = asked.get("questions", []) if isinstance(asked, dict) else asked
+          open_ = any(not q.get("answered") for q in asked)
+          # Taken up at author-answers, the reader's answers are already there.
+          print(f"questions={'true' if open_ or os.environ['FROM'] == 'author-answers' else 'false'}")
+          PY
+
+  answer:
+    needs: [plan, ask]
+    if: ${{ !cancelled() && !failure() && needs.ask.outputs.questions == 'true' && !contains(needs.plan.outputs.skip, ' answer ') }}
+    uses: ./.github/workflows/papers.yml
+    with: {paper: "${{ inputs.paper }}", role: answer, model: "${{ inputs.model }}", account: "${{ inputs.account }}", registry: "${{ inputs.registry }}", papers_repo: "${{ inputs.papers_repo }}", accountable: "${{ inputs.accountable }}"}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      CLAUDE_CODE_OAUTH_TOKEN_UNVERIFIED: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN_UNVERIFIED }}
+      ANTHROPIC_API_KEY_CREDITS: ${{ secrets.ANTHROPIC_API_KEY_CREDITS }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      PAPERS_DEPLOY_KEY: ${{ secrets.PAPERS_DEPLOY_KEY }}
+
+  author-answers:
+    needs: [plan, ask, answer]
+    if: ${{ !cancelled() && !failure() && needs.ask.outputs.questions == 'true' && !contains(needs.plan.outputs.skip, ' author-answers ') }}
+    uses: ./.github/workflows/attempt.yml
+    with: {paper: "${{ inputs.paper }}", role: author-answers, model: "${{ inputs.model }}", account: "${{ inputs.account }}", registry: "${{ inputs.registry }}", papers_repo: "${{ inputs.papers_repo }}", accountable: "${{ inputs.accountable }}"}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      CLAUDE_CODE_OAUTH_TOKEN_UNVERIFIED: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN_UNVERIFIED }}
+      ANTHROPIC_API_KEY_CREDITS: ${{ secrets.ANTHROPIC_API_KEY_CREDITS }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      PAPERS_DEPLOY_KEY: ${{ secrets.PAPERS_DEPLOY_KEY }}
+
+  verifier-1:
+    needs: [plan, author-answers]
     if: ${{ !cancelled() && !failure() && !contains(needs.plan.outputs.skip, ' verifier-1 ') }}
     uses: ./.github/workflows/attempt.yml
     with: {paper: "${{ inputs.paper }}", role: verifier-1, model: "${{ inputs.model }}", account: "${{ inputs.account }}", registry: "${{ inputs.registry }}", papers_repo: "${{ inputs.papers_repo }}", accountable: "${{ inputs.accountable }}"}
