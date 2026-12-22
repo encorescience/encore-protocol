@@ -1,7 +1,7 @@
 """Turn an agent run's transcript into a Markdown record that can be published.
 
     python tools/transcript.py run.jsonl transcripts/<dandiset>/<name>.md [--title TITLE]
-        [--omit PATH ...] [--home DIR] [--report REPORT.md]
+        [--omit PATH ...] [--home DIR] [--report REPORT.md] [--answered-by MODELS]
 
 Reads the newline-delimited JSON that `claude -p --output-format stream-json
 --verbose` prints, or a Claude Code session file (~/.claude/projects/...jsonl).
@@ -22,7 +22,9 @@ private key block or a path in a home directory, is replaced by a note saying
 what was removed, and each removal is reported by kind and line, never by its
 text. --home DIR rewrites DIR to
 `~`, and the user's name elsewhere to `user`, for a run exported from a local
-machine. Runs in CI on a fresh runner
+machine. --answered-by names the models, other than the one the run asked for,
+that answered some of its requests (tools/flagged.py), and the transcript says
+so under its first line. Runs in CI on a fresh runner
 have none of these; the check is there in case one is exported from elsewhere.
 """
 
@@ -101,8 +103,11 @@ def fence(text: str, info: str = "") -> str:
     return f"{ticks}{info}\n{text}\n{ticks}\n"
 
 
-def render(path: Path, title: str, omit=("paper/",), home: str | None = None) -> str:
+def render(path: Path, title: str, omit=("paper/",), home: str | None = None,
+           answered_by: str = "") -> str:
     out = [f"# {title}\n"]
+    if answered_by:
+        out.append(f"Some requests were answered by another model than the one asked for: {answered_by}.\n")
     calls: dict[str, dict] = {}         # tool_use id -> the call, to treat its result
     first_prompt = True
     for kind, msg, subagent in messages(path):
@@ -200,9 +205,10 @@ def main() -> int:
     parser.add_argument("--omit", action="append", default=None,
                         help="leave out the output of tool calls that name this path (default: paper/)")
     parser.add_argument("--home", help="rewrite this home directory to ~")
+    parser.add_argument("--answered-by", default="", help="other models that answered some of the run's requests")
     parser.add_argument("--report", type=Path, help="also write the run's final message here")
     args = parser.parse_args()
-    text = render(args.source, args.title, tuple(args.omit or ["paper/"]), args.home)
+    text = render(args.source, args.title, tuple(args.omit or ["paper/"]), args.home, args.answered_by)
     report = final_message(args.source)
     report = redact_home(report, args.home)
     text, removed = redact(text)

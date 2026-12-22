@@ -92,3 +92,10 @@ def test_a_home_directory_can_be_rewritten(tmp_path):
     text = tool.render(write_run(tmp_path / "run.jsonl", run), "Demo", home="/Users/someone")
     assert "ls ~/dev/registry" in text and "someone" not in text
     assert tool.redact(text)[1] == []
+
+
+def test_says_when_another_model_answered(tmp_path):
+    run = write_run(tmp_path / "run.jsonl", RUN)
+    assert "answered by another model than the one asked for: claude-opus-4-8." in tool.render(
+        run, "Demo", answered_by="claude-opus-4-8")
+    assert "another model" not in tool.render(run, "Demo")

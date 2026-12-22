@@ -1,6 +1,7 @@
 """Say whether the account's safety checks flagged an agent run.
 
     python tools/flagged.py RUN.jsonl [STDERR.txt] --model MODEL
+    python tools/flagged.py RUN.jsonl --model MODEL --answered-by
 
 Reads Claude Code's stream-json output (and its stderr, if given). A run is flagged when a request
 was refused (`stop_reason: refusal`, which in -p ends the turn), when a request was answered by a
@@ -10,6 +11,10 @@ was flagged in the words Claude Code uses (code.claude.com/docs/en/errors), or w
 that a safety classifier stopped its response: the rest of that response, and the tool calls in it, did not run. The exit code is not
 used: a refusal can end a run that exits 0. Prints the reason and exits 1 when flagged, else 0.
 Used by the workflows on the unverified account (docs/pipeline.md, "Accounts").
+
+With --answered-by it prints only the models, other than the one asked for, that answered a request, separated by
+commas, and exits 0. The workflows record these for a run they keep, which on the verified account can have been
+answered by a fallback model.
 """
 
 from __future__ import annotations
@@ -35,6 +40,24 @@ def other_model(served: str, model: str) -> bool:
     """A model other than the one asked for, other than a small one a subagent may use on purpose."""
     served = re.sub(r"-\d{8}$", "", served)
     return bool(served) and served not in (model, "<synthetic>") and "haiku" not in served
+
+
+def answered_by(lines: list[str], model: str) -> list[str]:
+    """The models other than the one asked for that answered a request, in the order they are first named."""
+    found = []
+    for line in lines:
+        try:
+            msg = json.loads(line)
+        except ValueError:
+            continue
+        if msg.get("type") == "assistant":
+            served = [(msg.get("message") or {}).get("model") or ""]
+        elif msg.get("type") == "result":
+            served = list(msg.get("modelUsage") or {})
+        else:
+            continue
+        found += [re.sub(r"-\d{8}$", "", s) for s in served if other_model(s, model)]
+    return list(dict.fromkeys(found))
 
 
 def reasons(lines: list[str], stderr: str, model: str) -> list[str]:
@@ -83,8 +106,13 @@ def main() -> int:
     parser.add_argument("run")
     parser.add_argument("stderr", nargs="?")
     parser.add_argument("--model", required=True)
+    parser.add_argument("--answered-by", action="store_true",
+                        help="print only the other models that answered a request")
     args = parser.parse_args()
     lines = Path(args.run).read_text(errors="replace").splitlines() if Path(args.run).is_file() else []
+    if args.answered_by:
+        print(", ".join(answered_by(lines, args.model)))
+        return 0
     stderr = Path(args.stderr).read_text(errors="replace") if args.stderr and Path(args.stderr).is_file() else ""
     found = reasons(lines, stderr, args.model)
     if found:

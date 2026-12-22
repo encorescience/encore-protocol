@@ -67,3 +67,19 @@ def test_claude_codes_flag_messages_are_flagged_and_other_errors_are_not():
     assert flagged.reasons([flag], "", MODEL)
     assert flagged.reasons([limit], "", MODEL) == [] and flagged.reasons([report], "", MODEL) == []
     assert flagged.reasons([], "API Error: Output blocked by content filtering policy", MODEL)
+
+
+def test_the_other_models_that_answered_are_named_once_without_their_dates():
+    usage = json.dumps({"type": "result", "modelUsage": {MODEL: {}, "claude-haiku-5-5": {}, "claude-opus-4-8": {}}})
+    lines = [assistant(), assistant("claude-opus-4-8-20260301"), "cut sho", usage]
+    assert flagged.answered_by(lines, MODEL) == ["claude-opus-4-8"]
+    # A refusal alone is a reason to flag a run, and names no other model.
+    assert flagged.answered_by([assistant(), assistant(stop="refusal")], MODEL) == []
+
+
+def test_answered_by_prints_the_models_and_does_not_fail(tmp_path, capsys, monkeypatch):
+    run = tmp_path / "run.jsonl"
+    for lines, printed in (([assistant("claude-opus-4-8")], "claude-opus-4-8\n"), ([assistant()], "\n")):
+        run.write_text("\n".join(lines))
+        monkeypatch.setattr(sys, "argv", ["flagged.py", str(run), "--model", MODEL, "--answered-by"])
+        assert flagged.main() == 0 and capsys.readouterr().out == printed
