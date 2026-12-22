@@ -666,8 +666,10 @@ From round 2 on, an outcome may not differ from the one the latest
 verification round of that claim agreed with: `tools/entry.py check` fails
 if it does. A verifier's result is recorded as it gave it; never change
 `agrees` to get past this check. The final
-revision corrects text and adds the outputs the verifier asked for. If it
-finds that an outcome should change, it keeps the verified outcome and writes
+revision corrects text and adds the outputs the verifier asked for. When the
+round disputed nothing and asked for no output, it changes only text, and
+`tools/entry.py` then keeps the outputs of the last run and executes nothing.
+If it finds that an outcome should change, it keeps the verified outcome and writes
 the change under `proposed` on that outcome, with the analysis behind it in
 the notebook. A third round then settles it: `verifier-3` reviews only the
 proposed changes, and `author-revise-3` applies those it agreed with and
