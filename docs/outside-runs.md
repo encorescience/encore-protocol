@@ -23,12 +23,13 @@ An attempt's runs, in order:
 1. **claims**: the reader writes the paper's claims file (`papers.yml`).
 2. **claims-check**: a second reader checks it, until its last check says the file is ready.
 3. **author**: the author's attempt on those claims (`attempt.yml`).
-4. **verifier-1, author-revise-1, verifier-2, author-revise-2**: two verification rounds, each followed by the author's revision.
-5. **verifier-3, author-revise-3**: a third round, when the second revision proposed changes of outcome.
-6. **reconcile**: for a paper with an earlier attempt, the comparison with it.
-7. **recorder**: the notes on the finished attempt.
+4. **answer, author-answers**: when the author asked a reader about a suspected misreading of the claims file, the reader's answers (`papers.yml`) and the author's run on them.
+5. **verifier-1, author-revise-1, verifier-2, author-revise-2**: two verification rounds, each followed by the author's revision.
+6. **verifier-3, author-revise-3**: a third round, when the second revision proposed changes of outcome.
+7. **reconcile**: for a paper with an earlier attempt, the comparison with it.
+8. **recorder**: the notes on the finished attempt.
 
-A paper whose claims are already on the registry's main can start with the author. `sequence.yml` does not yet run the reader's answers to questions the author raises (`answer`, `author-answers`); they can be run one at a time.
+A paper whose claims are already on the registry's main can start with the author. The order is written once, in `tools/sequence.py`.
 
 ## Intake Checks
 

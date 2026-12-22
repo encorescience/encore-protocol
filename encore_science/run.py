@@ -34,10 +34,6 @@ PROTOCOL_URL = "https://github.com/encorescience/encore-protocol.git"
 LAID = ("docs", "schemas", "tools")
 TOOLS = "Bash,Read,Write,Edit,Glob,Grep,WebFetch,WebSearch,Agent,TodoWrite"
 NOT_TOOLS = "ScheduleWakeup,CronCreate,CronDelete,CronList,Monitor,RemoteTrigger,Workflow"
-QUICK = ("claims", "claims-check", "author")
-# answer and author-answers run only when the author asked a reader about a suspected misreading of the claims file.
-FULL = QUICK + ("answer", "author-answers", "verifier-1", "author-revise-1", "verifier-2", "author-revise-2",
-                "verifier-3", "author-revise-3")
 # The hosts an agent's commands may reach: Python packages and the paper's DOI, and each archive's own hosts, which
 # its adapter in the registry's tools/archives/ gives (ARCHIVE_HOSTS for a copy of the registry from before them).
 NETWORK = ["pypi.org", "files.pythonhosted.org", "github.com", "*.githubusercontent.com", "doi.org", "*.doi.org"]
@@ -47,6 +43,16 @@ DOI = re.compile(r"\b(10\.[0-9]{4,9}/[^\s\"<>]+)")
 # is taken out of a run's copy of the registry, so that no agent can read another attempt on the same paper or data.
 EXAMPLE = {"claims": "fouke-2025.yaml", "entries": "fouke-2025", "attempts": "fouke-2025-01.yaml"}
 PRUNED = ("claims", "entries", "attempts", "questions", "transcripts")
+
+
+def sequence():
+    """tools/sequence.py, the order of an attempt's roles, from the protocol this package carries."""
+    import importlib.util
+    from .cli import protocol_root
+    spec = importlib.util.spec_from_file_location("encore_sequence", protocol_root() / "tools" / "sequence.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def sparse_patterns() -> str:
@@ -467,6 +473,12 @@ class Run:
                              cwd=self.registry, capture_output=True, text=True).stdout.strip()
         return out == "true"
 
+    def wanted(self, when: str) -> bool:
+        """Whether a role that runs WHEN (tools/sequence.py) runs in this attempt, as its files are now."""
+        if when == "questions":   # and the author's run on the answers, once the reader has given them
+            return bool(self.open_questions() or self.state["roles"].get("answer"))
+        return self.proposals() if when == "proposals" else when == "always"
+
     def go(self) -> Path:
         self.prepare()
         # The claims, unless the registry already has a checked claims file for this dataset (an archive's).
@@ -482,14 +494,9 @@ class Run:
                            f"{self.registry / 'transcripts' / self.key / 'claims-check-report.md'}.")
         self.role("author")
         if self.full:
-            if self.open_questions() or self.state["roles"].get("answer"):
-                self.role("answer")
-                self.role("author-answers")
-            for role in ("verifier-1", "author-revise-1", "verifier-2", "author-revise-2"):
-                self.role(role)
-            if self.proposals():
-                self.role("verifier-3")
-                self.role("author-revise-3")
+            for role, when in sequence().after_author():
+                if self.wanted(when):
+                    self.role(role)
         from .record import write_record
         from .report import write_report
         self.state["finished"] = now()
