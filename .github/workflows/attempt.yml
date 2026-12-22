@@ -308,7 +308,9 @@ jobs:
       # files, which name its Python and its datasets' versions (tools/entry.py hash). A later clean run of the
       # entry as it is then, here or in the pull request's check (check.yml), reuses the executed copies
       # and executes nothing: a verifier run again, a third round on an entry its author did not change, a pull
-      # request checked again after main was merged in. Any change to the entry changes the hash. Only clean runs
+      # request checked again after main was merged in. Any change to the entry changes the hash. When there is no
+      # run of the entry as it is, the newest clean run of it is restored, and `entry.py run` keeps its outputs only
+      # if nothing but text changed since (its stamp says from what code they were made). Only clean runs
       # made by these steps are kept under `clean-run-`: never one an agent made in its session.
       - name: Name the verifier's entry, and what a run of its notebooks reads
         id: ventry
@@ -329,6 +331,7 @@ jobs:
             executed/${{ steps.ventry.outputs.name }}
             !executed/${{ steps.ventry.outputs.name }}/.venv
           key: clean-run-${{ steps.ventry.outputs.name }}-${{ steps.ventry.outputs.hash }}
+          restore-keys: clean-run-${{ steps.ventry.outputs.name }}-
 
       - name: Run the entry's notebooks for the verifier
         if: startsWith(inputs.role, 'verifier')

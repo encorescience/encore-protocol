@@ -30,7 +30,9 @@ that takes longer than --max-minutes fails, even if it ran without error.
 A run that passes leaves a stamp beside the executed copies (.clean-run.json):
 a hash of everything the run read (`hash` prints it) and of each executed
 copy. `run` asked again with nothing changed since reuses those copies and says
-so, without executing anything; --fresh executes all the same.
+so, without executing anything. When only text changed (a notebook's markdown
+cells, or the README), it puts the new text into those copies and keeps their
+outputs, also without executing anything. --fresh executes all the same.
 
 `handover` builds what a verifier is given in its first round
 (docs/protocol.md): the executed notebooks with the conclusions removed (every
@@ -598,27 +600,61 @@ def file_hash(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def entry_files(entry_dir: Path) -> list[tuple[str, Path]]:
+    """The files of an entry a run can read, by their path in it: all but what Python and Jupyter leave there."""
+    found = []
+    for path in sorted(p for p in entry_dir.rglob("*") if p.is_file()):
+        rel = path.relative_to(entry_dir)
+        if not any(part in ("__pycache__", ".ipynb_checkpoints", ".venv") or part.endswith(".pyc") for part in rel.parts):
+            found.append((rel.as_posix(), path))
+    return found
+
+
 def entry_hash(entry_dir: Path) -> str:
     """A hash of everything a run of the entry's notebooks reads from the repository: every file of the entry (its
     notebooks, helpers, lock and entry.yaml, which names the Python and the dataset versions), the packages `run`
     adds, and RUN_VERSION. Two runs from the same hash execute the same code on the same data versions."""
     import hashlib
     h = hashlib.sha256(f"run {RUN_VERSION}; harness {' '.join(HARNESS)}; python {python_of(entry_dir)}\n".encode())
-    for path in sorted(p for p in entry_dir.rglob("*") if p.is_file()):
-        rel = path.relative_to(entry_dir)
-        if any(part in ("__pycache__", ".ipynb_checkpoints", ".venv") or part.endswith(".pyc") for part in rel.parts):
-            continue
-        h.update(f"{rel.as_posix()}\0{file_hash(path)}\n".encode())
+    for rel, path in entry_files(entry_dir):
+        h.update(f"{rel}\0{file_hash(path)}\n".encode())
     return h.hexdigest()
 
 
-def reusable(entry_dir: Path, output_dir: Path, max_minutes: float) -> dict | None:
+def code_cells(nb) -> list:
+    """What a run executes of a notebook: each code cell's source and its metadata (a tag can change how a cell
+    runs, as raises-exception does), in order."""
+    return [[c.source, json.loads(json.dumps(c.metadata))] for c in nb.cells if c.cell_type == "code"]
+
+
+def code_hash(entry_dir: Path) -> str:
+    """entry_hash without the text no run executes: the README, and every cell of the entry's notebooks that is not
+    code. Two entries with the same code hash give the same outputs."""
+    import hashlib
+    entry = yaml.safe_load((entry_dir / "entry.yaml").read_text())
+    notebooks = {n["path"] for n in entry["notebooks"]}
+    h = hashlib.sha256(f"run {RUN_VERSION}; harness {' '.join(HARNESS)}; python {python_of(entry_dir)}\n".encode())
+    for rel, path in entry_files(entry_dir):
+        if rel == "README.md":
+            continue
+        if rel in notebooks:
+            cells = code_cells(nbformat.read(path, as_version=4))
+            digest = hashlib.sha256(json.dumps(cells, sort_keys=True).encode()).hexdigest()
+        else:
+            digest = file_hash(path)
+        h.update(f"{rel}\0{digest}\n".encode())
+    return h.hexdigest()
+
+
+def reusable(entry_dir: Path, output_dir: Path, max_minutes: float, text_only: bool = False) -> dict | None:
     """The stamp of executed copies that a run now would only make again: made from this hash, each copy still as
-    the run left it, each within the time limit asked for now, and not older than REUSE_DAYS. Else None."""
+    the run left it, each within the time limit asked for now, and not older than REUSE_DAYS. Else None. With
+    text_only, made from this code (code_hash), whatever the text around it says."""
     try:
         stamp = json.loads((output_dir / STAMP).read_text())
         entry = yaml.safe_load((entry_dir / "entry.yaml").read_text())
-        if stamp["hash"] != entry_hash(entry_dir) or time.time() - stamp["finished"] > REUSE_DAYS * 86400:
+        same = stamp["code"] == code_hash(entry_dir) if text_only else stamp["hash"] == entry_hash(entry_dir)
+        if not same or time.time() - stamp["finished"] > REUSE_DAYS * 86400:
             return None
         if [n["path"] for n in entry["notebooks"]] != [r["notebook"] for r in stamp["results"]]:
             return None
@@ -630,6 +666,32 @@ def reusable(entry_dir: Path, output_dir: Path, max_minutes: float) -> dict | No
         return None
 
 
+def retext(entry_dir: Path, output_dir: Path, stamp: dict) -> dict | None:
+    """Puts the entry's text as it is now into executed copies made from the same code, keeps their outputs, and
+    writes the stamp for the entry as it is now. The time of the run stays the one the code was executed at. None,
+    with nothing written, when a copy's code cells are not the entry's."""
+    copies = {}
+    for r in stamp["results"]:
+        nb = nbformat.read(entry_dir / r["notebook"], as_version=4)
+        done = nbformat.read(output_dir / r["notebook"], as_version=4)
+        executed = [c for c in done.cells if c.cell_type == "code"]
+        if [c.source for c in executed] != [c.source for c in nb.cells if c.cell_type == "code"]:
+            return None
+        left = iter(executed)
+        for cell in nb.cells:
+            if cell.cell_type == "code":
+                ran = next(left)
+                cell.outputs, cell.execution_count, cell.metadata = ran.outputs, ran.execution_count, ran.metadata
+        nb.metadata = done.metadata
+        copies[r["notebook"]] = nb
+    for name, nb in copies.items():
+        nbformat.write(nb, output_dir / name)
+    stamp = {**stamp, "hash": entry_hash(entry_dir),
+             "results": [{**r, "sha256": file_hash(output_dir / r["notebook"])} for r in stamp["results"]]}
+    (output_dir / STAMP).write_text(json.dumps(stamp, indent=1) + "\n")
+    return stamp
+
+
 def run(entry_dir: Path, output_dir: Path, timeout: int, max_minutes: float, fresh: bool = False) -> int:
     entry = yaml.safe_load((entry_dir / "entry.yaml").read_text())
     stamp = None if fresh else reusable(entry_dir, output_dir, max_minutes)
@@ -639,6 +701,15 @@ def run(entry_dir: Path, output_dir: Path, timeout: int, max_minutes: float, fre
             print(f"pass  {r['notebook']}  ({r['seconds']} s, reused)")
         print(f"reused the executed copies of {when}: nothing the run reads has changed since (hash "
               f"{stamp['hash'][:12]}). Nothing was executed and no environment was built; --fresh runs it again.")
+        return 0
+    stamp = None if fresh else reusable(entry_dir, output_dir, max_minutes, text_only=True)
+    stamp = stamp and retext(entry_dir, output_dir, stamp)
+    if stamp:
+        when = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(stamp["finished"]))
+        for r in stamp["results"]:
+            print(f"pass  {r['notebook']}  ({r['seconds']} s, reused with its new text)")
+        print(f"only text changed since the run of {when}: its outputs are kept and the executed copies have the "
+              f"new text (hash {stamp['hash'][:12]}). Nothing was executed; --fresh runs it again.")
         return 0
     (output_dir / STAMP).unlink(missing_ok=True)   # whatever is there is no longer what a run left
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -680,7 +751,8 @@ def run(entry_dir: Path, output_dir: Path, timeout: int, max_minutes: float, fre
         {"entry": entry["name"], "python": python_of(entry_dir), "results": results}, indent=1) + "\n")
     if not failed and all((output_dir / r["notebook"]).is_file() for r in results):
         (output_dir / STAMP).write_text(json.dumps({
-            "entry": entry["name"], "hash": entry_hash(entry_dir), "finished": round(time.time()),
+            "entry": entry["name"], "hash": entry_hash(entry_dir), "code": code_hash(entry_dir),
+            "finished": round(time.time()),
             "results": [{"notebook": r["notebook"], "ok": True, "seconds": r["seconds"],
                          "sha256": file_hash(output_dir / r["notebook"])} for r in results]}, indent=1) + "\n")
     return 1 if failed else 0

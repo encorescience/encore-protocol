@@ -455,6 +455,70 @@ def test_any_change_to_what_a_run_reads_makes_it_run_again(repo, monkeypatch):
     assert tool.entry_hash(entry_dir) == before
 
 
+def test_a_change_of_text_alone_keeps_the_outputs_and_executes_nothing(repo, monkeypatch, capsys):
+    import json
+    entry_dir, out, calls = _executed(repo, monkeypatch)
+    # The run's copy holds outputs the entry's own notebook does not.
+    copy = nbformat.read(out / "analysis.ipynb", as_version=4)
+    first = next(c for c in copy.cells if c.cell_type == "code")
+    first.outputs, first.execution_count = [nbformat.v4.new_output("stream", name="stdout", text="from the run\n")], 7
+    nbformat.write(copy, out / "analysis.ipynb")
+    stamp = json.loads((out / tool.STAMP).read_text())
+    stamp["results"][0]["sha256"] = tool.file_hash(out / "analysis.ipynb")
+    stamp["finished"] -= 3600
+    (out / tool.STAMP).write_text(json.dumps(stamp))
+    # The author edits a markdown cell, adds one, and changes the README.
+    nb = nbformat.read(entry_dir / "analysis.ipynb", as_version=4)
+    nb.cells.insert(0, nbformat.v4.new_markdown_cell("A sentence the verifier asked for."))
+    nbformat.write(nb, entry_dir / "analysis.ipynb")
+    (entry_dir / "README.md").write_text("New text.\n")
+    del calls[:]
+    capsys.readouterr()
+    assert tool.reusable(entry_dir, out, 60) is None
+    assert tool.run(entry_dir, out, 60, 60) == 0 and calls == []
+    assert "only text changed" in capsys.readouterr().out
+    copy = nbformat.read(out / "analysis.ipynb", as_version=4)
+    nbformat.validate(copy)
+    assert copy.cells[0].source == "A sentence the verifier asked for."
+    first = next(c for c in copy.cells if c.cell_type == "code")
+    assert first.outputs[0].text == "from the run\n" and first.execution_count == 7
+    # The stamp is the entry's as it is now, and still says when the code was executed.
+    now = json.loads((out / tool.STAMP).read_text())
+    assert now["hash"] == tool.entry_hash(entry_dir) and now["finished"] == stamp["finished"]
+    assert tool.reusable(entry_dir, out, 60)
+
+
+def test_a_change_of_code_with_the_text_is_executed(repo, monkeypatch):
+    import json
+    executes = lambda calls: any(c[1:4] == ["-m", "jupyter", "nbconvert"] for c in calls)
+    entry_dir, out, calls = _executed(repo, monkeypatch)
+    original = (entry_dir / "analysis.ipynb").read_text()
+
+    def edited(change):
+        (entry_dir / "analysis.ipynb").write_text(original)
+        assert tool.run(entry_dir, out, 60, 60, fresh=True) == 0
+        nb = nbformat.read(entry_dir / "analysis.ipynb", as_version=4)
+        nb.cells.append(nbformat.v4.new_markdown_cell("More text."))
+        change(nb)
+        nbformat.write(nb, entry_dir / "analysis.ipynb")
+        del calls[:]
+        assert tool.run(entry_dir, out, 60, 60) == 0
+        return executes(calls)
+    code = lambda nb: next(c for c in nb.cells if c.cell_type == "code")
+    assert not edited(lambda nb: None)
+    assert edited(lambda nb: code(nb).update(source=code(nb).source + "\nx = 1"))
+    assert edited(lambda nb: code(nb).metadata.update(tags=["raises-exception"]))
+    assert edited(lambda nb: nb.cells.append(nbformat.v4.new_code_cell("y = 2")))
+    assert edited(lambda nb: (entry_dir / "helper.py").write_text("X = 1\n"))
+    # A stamp from before it said from what code the copies were made.
+    assert tool.run(entry_dir, out, 60, 60, fresh=True) == 0
+    stamp = json.loads((out / tool.STAMP).read_text())
+    del stamp["code"]
+    (out / tool.STAMP).write_text(json.dumps(stamp))
+    (entry_dir / "README.md").write_text("New text.\n")
+    assert tool.reusable(entry_dir, out, 60, text_only=True) is None
+
+
 def test_executed_copies_that_are_not_what_the_run_left_are_not_reused(repo, monkeypatch):
     import json
     entry_dir, out, _ = _executed(repo, monkeypatch)
