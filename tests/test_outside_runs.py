@@ -68,8 +68,10 @@ def test_choosing_the_account(name, has_token, has_key, asked, used, tmp_path):
     out, env = tmp_path / "out", tmp_path / "env"
     for f in (out, env, tmp_path / "summary"):
         f.write_text("")
+    # The step is one the two workflows share, which the job copies to its temporary folder.
+    (tmp_path / "run_steps.sh").write_text((WORKFLOWS.parents[1] / "tools" / "run_steps.sh").read_text())
     subprocess.run(["bash", "-euo", "pipefail", "-c", step["run"]], check=True, env={
-        **os.environ, "HAS_TOKEN": has_token, "HAS_KEY": has_key, "ACCOUNT": asked,
+        **os.environ, "RUNNER_TEMP": str(tmp_path), "HAS_TOKEN": has_token, "HAS_KEY": has_key, "ACCOUNT": asked,
         "GITHUB_OUTPUT": str(out), "GITHUB_ENV": str(env), "GITHUB_STEP_SUMMARY": str(tmp_path / "summary")})
     assert out.read_text() == f"account={used}\n" and env.read_text() == f"ACCOUNT={used}\n"
 

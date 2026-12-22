@@ -116,7 +116,8 @@ def test_an_attempts_branch_keeps_the_protocol_text_it_began_with_and_takes_main
     (protocol / "docs" / "agents").mkdir(parents=True); (protocol / "schemas").mkdir(); (protocol / "tools").mkdir()
     _git(protocol, "init", "-q", "-b", "main")
     def version(tag, text):
-        for path in ("docs/protocol.md", "docs/agents/reconcile.md", "schemas/attempt.json", "tools/agent_run.py"):
+        for path in ("docs/protocol.md", "docs/agents/reconcile.md", "schemas/attempt.json", "tools/agent_run.py",
+                     "tools/run_steps.sh"):
             (protocol / path).write_text(f"{text} {path}")
         _git(protocol, "add", "-A"); _git(protocol, "commit", "-q", "-m", tag); _git(protocol, "tag", tag)
     version("v1", "old"); version("v2", "new")
@@ -134,8 +135,11 @@ def test_an_attempts_branch_keeps_the_protocol_text_it_began_with_and_takes_main
         else:   # a branch from before protocol.lock tracks the protocol's text itself
             (work / "docs" / "protocol.md").write_text("tracked docs/protocol.md")
         subprocess.run(["bash", "-euo", "pipefail", "-c", run], cwd=work, check=True,
-                       env={**os.environ, "PROTOCOL_REF": "v2", "ROLE": role, "GITHUB_STEP_SUMMARY": "/dev/null"})
+                       env={**os.environ, "PROTOCOL_REF": "v2", "ROLE": role, "GITHUB_STEP_SUMMARY": "/dev/null",
+                            "WORKFLOW_SHA": "v1", "RUNNER_TEMP": str(tmp_path)})
         assert not (work / ".protocol").exists()
+        # The shared steps are the workflow's own, whatever version the registry names.
+        assert (tmp_path / "run_steps.sh").read_text().split()[0] == "old"
         return {path: (work / path).read_text().split()[0] if (work / path).exists() else None
                 for path in ("docs/protocol.md", "docs/agents/reconcile.md", "schemas/attempt.json",
                              "tools/agent_run.py", "docs/dropped.md")}
@@ -147,6 +151,68 @@ def test_an_attempts_branch_keeps_the_protocol_text_it_began_with_and_takes_main
     assert set(lay("author", "v2").values()) == {"new", "v2"}
     old_branch = lay("author", "")
     assert old_branch["docs/protocol.md"] == "tracked" and old_branch["tools/agent_run.py"] == "new"
+
+
+def test_both_workflows_prepare_a_run_with_the_same_steps():
+    # Copied between the two files, a fix to one of these steps had to be made twice (tools/run_steps.sh).
+    import re
+    import yaml
+    called = {}
+    for name in ("attempt.yml", "papers.yml"):
+        steps = yaml.safe_load((WORKFLOWS / name).read_text())["jobs"]["run"]["steps"]
+        lay = next(i for i, s in enumerate(steps) if s.get("name") == "Lay the protocol over the attempt's branch")
+        assert steps[lay]["env"]["WORKFLOW_SHA"] == "${{ job.workflow_sha }}"
+        shared = [(i, s, re.fullmatch(r'bash "\$RUNNER_TEMP/run_steps.sh" ([a-z-]+)', s["run"].strip()))
+                  for i, s in enumerate(steps) if s.get("run", "").startswith('bash "$RUNNER_TEMP/run_steps.sh"')]
+        assert all(m and i > lay for i, _, m in shared)
+        called[name] = [(m.group(1), s["name"], s.get("env")) for _, s, m in shared]
+    assert called["attempt.yml"] == called["papers.yml"]
+    known = re.findall(r"^  ([a-z-]+)\) [a-z_]+;;$", (WORKFLOWS.parents[1] / "tools" / "run_steps.sh").read_text(), re.M)
+    assert [step for step, _, _ in called["attempt.yml"]] == known
+
+
+def _run_step(tmp_path, step, **env):
+    out = {k: tmp_path / k for k in ("GITHUB_OUTPUT", "GITHUB_ENV", "GITHUB_STEP_SUMMARY")}
+    for path in out.values():
+        path.write_text("")
+    ran = subprocess.run(["bash", str(WORKFLOWS.parents[1] / "tools" / "run_steps.sh"), step], capture_output=True, text=True,
+                         env={**os.environ, **{k: str(v) for k, v in out.items()}, "RUNNER_TEMP": str(tmp_path), **env})
+    return ran, out["GITHUB_OUTPUT"].read_text().strip()
+
+
+def test_a_run_goes_on_the_key_only_when_there_is_no_token(tmp_path):
+    chosen = lambda account, token, key: _run_step(tmp_path, "account", ACCOUNT=account, HAS_TOKEN=token, HAS_KEY=key)[1]
+    assert chosen("verified", "true", "true") == "account=verified"
+    assert chosen("verified", "false", "true") == "account=api"
+    assert chosen("verified", "false", "false") == "account=verified"
+    assert chosen("unverified", "false", "true") == "account=unverified"
+    for step, has, says in (("unverified", "HAS_TOKEN", "UNVERIFIED-UNAVAILABLE"), ("api", "HAS_KEY", "API-UNAVAILABLE")):
+        assert _run_step(tmp_path, step, **{has: "true"})[0].returncode == 0
+        ran, _ = _run_step(tmp_path, step, **{has: "false"})
+        assert ran.returncode == 1 and says in ran.stdout   # the queue runner reads this message
+
+
+def test_the_self_test_stops_a_run_whose_agent_can_see_the_token(tmp_path):
+    import json
+    import shutil
+    import pytest
+    if not shutil.which("jq"):
+        pytest.skip("needs jq")
+    (tmp_path / "bin").mkdir()
+
+    def says(reply, mode="default"):
+        lines = [{"type": "system", "subtype": "init", "permissionMode": mode}, {"type": "result", "result": reply}]
+        (tmp_path / "reply.jsonl").write_text("\n".join(json.dumps(x) for x in lines))
+        claude = tmp_path / "bin" / "claude"
+        claude.write_text(f'#!/bin/bash\ncat "{tmp_path}/reply.jsonl"\n')
+        claude.chmod(0o755)
+        return _run_step(tmp_path, "self-test", MODEL="m", TOOLS="Bash", ACCOUNT="verified",
+                         PATH=f'{tmp_path / "bin"}:{os.environ["PATH"]}')[0]
+    assert says("0:shell-ok").returncode == 0
+    assert "visible" in says("1:shell-ok").stdout and says("1:shell-ok").returncode == 1
+    assert "did not run the self-test" in says("I would prefer not to").stdout
+    assert says("0:shell-ok", mode="bypassPermissions").returncode == 1
+    assert "did not authenticate" in says("Invalid API key").stdout
 
 
 def test_every_input_the_registry_passes_is_declared():
