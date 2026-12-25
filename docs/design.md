@@ -168,20 +168,34 @@ The public site is static and is built from the files above by
   its claims, why claims were blocked, verification, kinds of finding,
   technique, species), search, sorting and pagination. The view is kept in the
   URL, so any filtered list can be linked. Each attempted dataset links to
-  its findings. A dataset is named by its archive and identifier, as
+  its report. A dataset is named by its archive and identifier, as
   `DANDI:000003`.
-- **A page per attempted dataset** at `datasets/<archive>/<id>/`, with tabs
-  for claims, findings, verification, method differences and provenance. It is
-  complete HTML and is the page an archive would link to. Its findings are under
-  the version of the dataset they were found on, and each version's begin
-  with the "Problems that change results": the findings rated `critical`
+- **One report for a paper and its data** at `papers/<key>/`. The findings
+  about the data are the first tab, then the claims, the notes on the paper,
+  the notebooks, the cross-check, the method differences and the provenance.
+  The page is complete HTML. It has everything found about each dataset
+  published with the paper, by the attempts on this paper and on any paper that
+  reuses the data; a finding from another paper's attempt says so. The findings
+  are under the version of the dataset they were found on, and each version's
+  begin with the "Problems that change results": the findings rated `critical`
   (docs/protocol.md, the attempt record) that someone other than the attempt's
   author checked against the notebook's outputs, each with what the check
-  found. No other severity is shown: there is no score for a dataset and no
-  ranking of datasets by severity. Each claim has its
-  own anchor. A closed claim shows its statement and, under it, the first
-  sentence of the agent's notes, so the list can be read without opening each. The DANDI pages used to be at `dandisets/<id>/`, which now
-  redirects.
+  found. The others follow in the order of the attempt's own rating. The page
+  does not show that rating, because it may not have been checked by anyone
+  else, and there is no score for a dataset. Each finding and each claim has
+  its own anchor. A closed claim shows its statement and, under it, the first
+  sentence of the agent's notes, so the list can be read without opening each.
+- **A paper that reuses the data** has a page with its claims first. It has the
+  data findings of its own attempts, and leads to the report on each dataset.
+- **`datasets/<archive>/<id>/`** is the address an archive links to. It leads to
+  the dataset's report, and a link to one finding leads to that finding. A
+  dataset has a page of its own there when no single attempted paper in the
+  registry was published with it. The DANDI pages used to be at
+  `dandisets/<id>/`, which leads to the same place.
+- **Order of the datasets list:** by the number of problems that change
+  results, then the number of other findings rated major (or critical and not
+  confirmed), then the number of open findings. A row shows the first and the
+  last of these, and not the second.
 - **`api/datasets/<archive>/<id>.json`:** the same results for one dataset,
   for other sites to fetch (also at `api/dandiset/<id>.json` for DANDI, as
   before).
