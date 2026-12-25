@@ -128,6 +128,12 @@ treated the same way. The recorder reads no paper, so it starts on the unverifie
 dataset whose paper was flagged. Each
 run's commit records its account.
 
+A run on the verified account is kept when a fallback model answered some of
+its requests. Its commit then has a line `Also answered by:` that names the
+model, its transcript says the same under its first line, and a submission
+from an outside run carries it as `answered_by`. The `model` in an attempt's
+provenance is still the one asked for.
+
 ## A paper with several datasets
 
 A paper's data are often in more than one dataset. The paper is tested on all of them, each a dataset in its own

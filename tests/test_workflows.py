@@ -221,3 +221,37 @@ def test_the_copied_entry_tool_hashes_an_entry_from_the_runners_temp_folder(tmp_
                          capture_output=True, text=True)
     assert ran.returncode == 0, ran.stderr
     assert len(ran.stdout.strip()) == 64
+
+
+def test_a_kept_run_names_another_model_that_answered(tmp_path):
+    # On the verified account a run is kept when a fallback model answered, so the record has to say so. The step
+    # that reads it runs on every account and does not fail the job, and the commit takes its line only when needed.
+    import re
+    import yaml
+    for name in ("attempt.yml", "papers.yml"):
+        text = (WORKFLOWS / name).read_text()
+        jobs = yaml.safe_load(text)["jobs"]
+        steps = jobs["run"]["steps"]
+        served = next(s for s in steps if s.get("id") == "served")
+        names = [s.get("name") for s in steps]
+        assert names.index(served["name"]) < names.index("Export the transcript and collect the changes")
+        assert "ACCOUNT" not in served["if"] and jobs["run"]["outputs"]["answered_by"]
+        assert "answered_by" in jobs["commit"]["env"]["ANSWERED_BY"] and '--meta answered_by="$ANSWERED_BY"' in text
+        def outputs(tools, model):
+            work = tmp_path / f"{name}-{tools}-{model}"; work.mkdir()
+            if tools:
+                (work / "flagged.py").write_text((REPO / "tools" / "flagged.py").read_text())
+            (work / "run.jsonl").write_text('{"type": "assistant", "message": {"model": "%s"}}' % model)
+            subprocess.run(["bash", "-e", "-c", served["run"]], check=True, capture_output=True,
+                           env={**os.environ, "RUNNER_TEMP": str(work), "MODEL": "claude-opus-5-6",
+                                "GITHUB_OUTPUT": str(work / "out")})
+            return (work / "out").read_text().strip()
+        assert outputs(True, "claude-opus-5-6") == "answered_by="
+        assert outputs(True, "claude-opus-4-8") == "answered_by=claude-opus-4-8"
+        assert outputs(False, "claude-opus-5-6") == "answered_by=could not be read"
+        line = re.search(r'-m "Account: \$ACCOUNT"(.*)', text).group(0)
+        def args(value):
+            return subprocess.run(["bash", "-c", f'printf "%s|" {line}'], capture_output=True, text=True, check=True,
+                                  env={**os.environ, "ACCOUNT": "verified", "ANSWERED_BY": value}).stdout
+        assert args("") == "-m|Account: verified|"
+        assert args("claude-opus-4-8, x") == "-m|Account: verified|-m|Also answered by: claude-opus-4-8, x|"

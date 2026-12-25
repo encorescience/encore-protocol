@@ -115,6 +115,7 @@ jobs:
       folder: ${{ steps.start.outputs.folder }}
       flagged: ${{ steps.flag.outputs.flagged }}
       account: ${{ steps.acct.outputs.account }}
+      answered_by: ${{ steps.served.outputs.answered_by }}
       base_sha: ${{ steps.start.outputs.base_sha }}
       state: ${{ steps.start.outputs.state }}
       protocol_ref: ${{ steps.base.outputs.protocol_ref }}
@@ -402,7 +403,19 @@ jobs:
             exit 1
           fi
 
+      - name: Name any other model that answered
+        id: served
+        if: always() && steps.agent.outputs.started == 'true' && steps.flag.outputs.flagged != 'true'
+        run: |
+          # A run on the verified account is kept when a fallback model answered some of its requests, so the
+          # transcript, the commit and the submission name that model. A run is never lost to this step.
+          models=$(python "$RUNNER_TEMP/flagged.py" "$RUNNER_TEMP/run.jsonl" --model "$MODEL" --answered-by) || models="could not be read"
+          echo "answered_by=$models" >> "$GITHUB_OUTPUT"
+          [ -z "$models" ] || echo "::warning::Asked for $MODEL; some requests were answered by another model: $models"
+
       - name: Export the transcript and collect the changes
+        env:
+          ANSWERED_BY: ${{ steps.served.outputs.answered_by }}
         if: always() && (steps.agent.outputs.started == 'true' || steps.checks.outputs.started == 'true') && steps.flag.outputs.flagged != 'true'
         run: |
           set -euo pipefail
@@ -418,7 +431,7 @@ jobs:
           # No transcript when the paper match's checks settled every paper and no agent ran.
           [ -e "$RUNNER_TEMP/run.jsonl" ] || exit 0
           python "$tool" "$RUNNER_TEMP/run.jsonl" "$out/transcripts/$TDIR/$ROLE.md" --omit paper/ \
-            --report "$out/transcripts/$TDIR/$ROLE-report.md" --title "$name"
+            --report "$out/transcripts/$TDIR/$ROLE-report.md" --title "$name" --answered-by "$ANSWERED_BY"
           rm -f "$RUNNER_TEMP/run.jsonl"
           cat "$out/transcripts/$TDIR/$ROLE-report.md" >> "$GITHUB_STEP_SUMMARY"
 
@@ -444,6 +457,7 @@ jobs:
     env:
       FOLDER: ${{ needs.run.outputs.folder }}
       ACCOUNT: ${{ needs.run.outputs.account || inputs.account || 'verified' }}
+      ANSWERED_BY: ${{ needs.run.outputs.answered_by }}
       BRANCH: ${{ inputs.replicate && format('replicate/{0}/{1}', needs.run.outputs.folder, inputs.replicate) || format('attempt/{0}', needs.run.outputs.folder) }}
     steps:
       - uses: actions/checkout@v4
@@ -502,7 +516,7 @@ jobs:
           git -c user.name='github-actions[bot]' -c user.email='github-actions[bot]@users.noreply.github.com' \
             commit -m "Agent run on $FOLDER: $ROLE (${{ needs.run.result }})" \
             -m "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            -m "Account: $ACCOUNT"
+            -m "Account: $ACCOUNT" ${ANSWERED_BY:+-m "Also answered by: $ANSWERED_BY"}
           git push origin "$BRANCH"
 
   # A run from encore-runner, or a fork of it (docs/outside-runs.md), cannot write to the registry. Its results, as the
@@ -522,6 +536,7 @@ jobs:
     env:
       FOLDER: ${{ needs.run.outputs.folder }}
       ACCOUNT: ${{ needs.run.outputs.account || inputs.account || 'verified' }}
+      ANSWERED_BY: ${{ needs.run.outputs.answered_by }}
       BASE_SHA: ${{ needs.run.outputs.base_sha }}
       STARTED_FROM: ${{ needs.run.outputs.state }}
       BRANCH: attempt/${{ needs.run.outputs.folder }}
@@ -592,6 +607,7 @@ jobs:
           cp -r out/transcripts . && git add -A -- transcripts
           python "$sub" pack --paper "$FOLDER" --out submission \
             --meta role="$ROLE" --meta result="${{ needs.run.result }}" --meta account="$ACCOUNT" \
+            --meta answered_by="$ANSWERED_BY" \
             --meta registry="$REGISTRY" --meta base_sha="$BASE_SHA" --meta state_before="$before" \
             --meta protocol_ref="${{ needs.run.outputs.protocol_ref }}" --meta repository="$GITHUB_REPOSITORY" \
             --meta run_id="$GITHUB_RUN_ID" --meta run_attempt="$GITHUB_RUN_ATTEMPT" --meta run_url="$RUN_URL"
