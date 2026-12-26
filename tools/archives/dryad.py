@@ -13,6 +13,9 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import random
+import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -20,6 +23,33 @@ from pathlib import Path
 from . import Archive
 
 API = "https://datadryad.org/api/v2"
+# Dryad refuses a request over one of its limits with a 429 (docs/archives/dryad.md, "Limits"). The files are staged
+# before the agent starts, in a job of 6 hours: a wait of up to this many seconds in all leaves an agent its time.
+MAX_WAIT = 75 * 60
+
+
+def _patiently(send, waited: list[float]):
+    """send(), called again after a wait each time Dryad answers 429. The answer names the time its limit clears
+    (RateLimit-Reset, in epoch seconds); without one the waits are 1, 2, 4... minutes. `waited` holds the waits so
+    far, so that the requests of one staging share MAX_WAIT. A limit that clears later than that is an error now."""
+    while True:
+        try:
+            return send()
+        except urllib.error.HTTPError as err:
+            if err.code != 429:
+                raise
+            reset, limit = err.headers.get("RateLimit-Reset"), err.headers.get("RateLimit-Limit")
+            now = time.time()
+            # A little after the reset, at a random moment: other runs wait for the same one.
+            wait = max(float(reset) - now, 0) + random.uniform(5, 60) if reset else 60 * 2.0 ** len(waited)
+            until = time.strftime("%Y-%m-%d %H:%M UTC", time.gmtime(now + wait))
+            what = f"Dryad's limit{f' of {limit} requests' if limit else ''} is used up"
+            if sum(waited) + wait > MAX_WAIT:
+                raise RuntimeError(f"{what} (429), and waiting until {until} would take too long; run this again "
+                                   "after that") from err
+            print(f"{what}: waiting until {until}", flush=True)
+            waited.append(wait)
+            time.sleep(wait)
 
 
 def _token() -> str:
@@ -40,12 +70,12 @@ class _NoAuthOnRedirect(urllib.request.HTTPRedirectHandler):
         return new
 
 
-def _listed_digests(version: str) -> dict:
+def _listed_digests(version: str, waited: list[float]) -> dict:
     """Each file's digest as the version's public file list gives it, by file id: (algorithm, hex digest)."""
     url = f"{API}/versions/{version}/files"
     out = {}
     while url:
-        with urllib.request.urlopen(url, timeout=60) as r:
+        with _patiently(lambda: urllib.request.urlopen(url, timeout=60), waited) as r:
             page = json.load(r)
         for f in page["_embedded"]["stash:files"]:
             algo = {"sha-256": "sha256", "md5": "md5"}.get((f.get("digestType") or "").lower())
@@ -68,7 +98,8 @@ def _expected(target: dict, f: dict, listed: dict | None) -> tuple[str, str]:
 
 def stage(target: dict, root: Path) -> Path:
     dest = root / "dryad" / target["id"] / str(target["published_version"])
-    listed = _listed_digests(str(target["published_version"])) if any(not f.get("sha256") for f in target["files"]) else None
+    waited: list[float] = []
+    listed = _listed_digests(str(target["published_version"]), waited) if any(not f.get("sha256") for f in target["files"]) else None
     want = {f["path"]: _expected(target, f, listed) for f in target["files"]}
     def ok(f, data: bytes) -> bool:
         algo, digest = want[f["path"]]
@@ -76,12 +107,12 @@ def stage(target: dict, root: Path) -> Path:
     todo = [f for f in target["files"] if not ((dest / f["path"]).is_file() and ok(f, (dest / f["path"]).read_bytes()))]
     if not todo:
         return dest
-    bearer = _token()
+    bearer = _patiently(_token, waited)
     opener = urllib.request.build_opener(_NoAuthOnRedirect)
     for f in todo:
         req = urllib.request.Request(f"{API}/files/{f['file_id']}/download",
                                      headers={"Authorization": f"Bearer {bearer}"})
-        with opener.open(req, timeout=300) as r:
+        with _patiently(lambda: opener.open(req, timeout=300), waited) as r:
             data = r.read()
         if not ok(f, data):
             algo, digest = want[f["path"]]
