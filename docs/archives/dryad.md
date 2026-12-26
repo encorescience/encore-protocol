@@ -44,6 +44,14 @@
   (`README.md`, shown also on its page) describes the files and columns; there
   may be none, and a data dictionary may be a data file of its own
   (`Metadata.csv`).
+- **Limits.** Dryad limits each user's requests, and every run shares one API
+  account. Its published settings (`config/app_config.yml` in
+  `datadryad/dryad-app`, read 2026-12-25) allow 100 file downloads an hour, 500
+  a day and 3,000 in 30 days, and three downloads an hour of any one file. A
+  request over a limit gets a 429 that names the time the limit clears
+  (`RateLimit-Reset`). Staging waits until then and goes on, for up to 75
+  minutes in all. A limit that clears later than that, such as the daily one,
+  stops the run with a message that gives the time.
 - **In an entry.** The entry names the dataset as `dryad:<id>/<version id>`
   under `related`, and gives in the notebook header the SHA-256 of each file
   read.
