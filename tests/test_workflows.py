@@ -221,3 +221,21 @@ def test_the_copied_entry_tool_hashes_an_entry_from_the_runners_temp_folder(tmp_
                          capture_output=True, text=True)
     assert ran.returncode == 0, ran.stderr
     assert len(ran.stdout.strip()) == 64
+
+
+def test_staged_files_are_kept_before_the_agent_starts_and_partial_ones_under_a_key_of_their_own():
+    # 2026-12-25: every role downloaded a paper's Dryad files again, and eight papers stopped at Dryad's hourly limit.
+    import yaml
+    workflow = yaml.safe_load((WORKFLOWS / "attempt.yml").read_text())
+    steps = next(j["steps"] for j in workflow["jobs"].values() if any(s.get("name") == "Run the agent" for s in j["steps"]))
+    names = [s.get("name") for s in steps]
+    at = [names.index(n) for n in (
+        "Where the dataset's files are kept, for an archive that needs credentials", "The dataset's files, from an earlier run",
+        "Put the dataset's files in place, for an archive that needs credentials", "Keep the dataset's files for the next run",
+        "Keep the files staged so far", "Run the agent")]
+    assert at == sorted(at)
+    where, restore, stage, keep, part = (steps[i] for i in at[:5])
+    assert "DRYAD_CLIENT_SECRET" in stage["env"] and not any("env" in s for s in (where, restore, keep, part))
+    assert restore["with"]["path"] == keep["with"]["path"] == part["with"]["path"]
+    assert restore["with"]["key"] == keep["with"]["key"]
+    assert part["with"]["key"].startswith(restore["with"]["restore-keys"]) and "failure()" in part["if"]

@@ -51,7 +51,9 @@
   request over a limit gets a 429 that names the time the limit clears
   (`RateLimit-Reset`). Staging waits until then and goes on, for up to 75
   minutes in all. A limit that clears later than that, such as the daily one,
-  stops the run with a message that gives the time.
+  stops the run with a message that gives the time. The staged files are kept
+  between a paper's runs in the registry's cache (`attempt.yml`), up to 2 GB
+  for a paper, so that they are downloaded once and not for each role.
 - **In an entry.** The entry names the dataset as `dryad:<id>/<version id>`
   under `related`, and gives in the notebook header the SHA-256 of each file
   read.

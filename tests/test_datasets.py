@@ -36,6 +36,18 @@ def test_a_key_ignores_the_case_of_an_identifier_that_ignores_case():
     assert datasets.key_of("crcns", "ret-1") == "crcns:ret-1"
 
 
+def test_staged_files_are_cached_by_version_unless_they_are_large(monkeypatch):
+    import stage_files
+    target = {"key": "dryad:bvq83bkk9", "id": "bvq83bkk9", "published_version": 7, "files": [{"size": 5}, {"size": None}]}
+    monkeypatch.setattr(stage_files.datasets, "targets", lambda: [target])
+    keys = ["dandi:000003", "dryad:bvq83bkk9"]
+    assert stage_files.cache_outputs(keys) == (
+        "key=staged-dryad-bvq83bkk9@7\npaths<<EOF\n/tmp/dryad/bvq83bkk9/7\nEOF")
+    assert stage_files.cache_outputs(keys[:1]).startswith("key=\n")          # an archive agents read directly
+    target["files"][0]["size"] = stage_files.CACHE_MAX + 1
+    assert stage_files.cache_outputs(keys).startswith("key=\n")
+
+
 def test_staging_skips_archives_agents_read_directly_and_needs_its_secrets(monkeypatch, capsys):
     import stage_files
     monkeypatch.delenv("DRYAD_CLIENT_ID", raising=False)
