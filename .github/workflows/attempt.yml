@@ -293,7 +293,26 @@ jobs:
           # which imports it (tests/test_workflows.py holds every copied tool to this).
           cp tools/transcript.py tools/progress.py tools/flagged.py tools/get_papers.sh tools/blind.sh tools/entry.py tools/roots.py "$RUNNER_TEMP/"
 
+      # The files of an archive that needs credentials are kept between the runs of a paper (actions/cache). Each run
+      # downloaded them all again, and Dryad allows an account 100 downloads an hour (2026-12-25: eight papers stopped).
+      # They are saved before the agent starts, so nothing it does is kept, and staging checks each restored file
+      # against its digest. The registry's check.yml uses the same key and paths.
+      - name: Where the dataset's files are kept, for an archive that needs credentials
+        id: staged
+        if: inputs.role != 'recorder'
+        run: python tools/stage_files.py --cache ${DATASETS//,/ } >> "$GITHUB_OUTPUT"
+
+      - name: The dataset's files, from an earlier run
+        id: stagecache
+        if: steps.staged.outputs.key != ''
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.staged.outputs.paths }}
+          key: ${{ steps.staged.outputs.key }}
+          restore-keys: ${{ steps.staged.outputs.key }}-part-
+
       - name: Put the dataset's files in place, for an archive that needs credentials
+        id: stage
         if: inputs.role != 'recorder'
         env:
           # Each archive adapter with a stage() (tools/archives/) names the secrets it needs; add them here.
@@ -303,6 +322,23 @@ jobs:
           # Before the agent starts, and before the verifier's notebooks run: the files go to
           # /tmp/<archive>/<id>/<version>/, and the credentials go no further than this step.
           python tools/stage_files.py ${DATASETS//,/ }
+
+      - name: Keep the dataset's files for the next run
+        if: steps.staged.outputs.key != '' && steps.stagecache.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.staged.outputs.paths }}
+          key: ${{ steps.staged.outputs.key }}
+
+      # When staging stops partway, at a limit of the archive's, the next run goes on from the files it had.
+      - name: Keep the files staged so far
+        if: failure() && steps.stage.outcome == 'failure' && steps.staged.outputs.key != ''
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.staged.outputs.paths }}
+          key: ${{ steps.staged.outputs.key }}-part-${{ github.run_id }}-${{ github.run_attempt }}
 
       # A clean run of an entry is kept (actions/cache) under a hash of everything the run reads: the entry's
       # files, which name its Python and its datasets' versions (tools/entry.py hash). A later clean run of the
