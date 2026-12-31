@@ -420,6 +420,14 @@ module.
   the notes. The outcome is the one under the claim's own seed: the criterion
   is applied as it is written. When the five do not all give that outcome,
   set `seed_sensitive: true` on the outcome (step 5).
+- **Set an L2 size when you fix OpenBLAS's processor type.** Some entries set
+  `OPENBLAS_CORETYPE="Haswell"`, so that every machine rounds the same way.
+  With OpenBLAS 0.3.34, which numpy 2.5.2 to 2.6.0 include, that setting
+  alone can crash on AMD Zen 4 and 5 processors, and GitHub sometimes assigns
+  one. The run then ends in a segmentation fault or a `BrokenProcessPool`
+  error. Set `OPENBLAS_L2_SIZE="2048"` as well, before numpy is imported, and
+  leave the processor type as it is. The L2 size has no effect on other
+  processors. The bug is OpenMathLib/OpenBLAS#6021.
 - **Put loading and reusable measures in a helper module**, so later notebooks
   on the dataset can import it. Say in its docstring where a parameter comes
   from: the claim's criterion (which cites the paper or its code), the
