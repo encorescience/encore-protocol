@@ -1,6 +1,6 @@
 # Protocol for an attempt
 
-Version: `pilot-20`. Record this version in the attempt's provenance.
+Version: `pilot-21`. Record this version in the attempt's provenance.
 
 This is what agents, or people, do to attempt a target and deposit the
 result. A target is a dataset in a public archive and a paper it names. How
@@ -395,6 +395,10 @@ copy and run. The finding in the attempt record names that cell, and the
 dataset's page links to it, as a claim's outcome links to the cell that
 tests it.
 
+Where a plot can show the problem, draw one in the same cell ("Plots",
+step 3). The people who read a finding are often the ones who made the data,
+and they judge it faster from a plot than from a list of numbers.
+
 ### 3. Write the entry
 
 An entry is a directory `entries/<paper>/` holding
@@ -462,6 +466,8 @@ The notebook has these parts, in this order:
 3. **One section per tested claim.** Quote the claim. The cells that show the
    result carry the tag `claim:<id>`.
    - Print the numbers the conclusion rests on; a figure alone is not enough.
+   - Plot the result next to those numbers wherever a plot can show it (see
+     "Plots" below), above all when the outcome is not `reproduced`.
    - Give the range of every plotted quantity, or say how many points fall
      outside the axes.
    - When cells or trials come from several animals, break the result down by
@@ -479,6 +485,45 @@ The notebook has these parts, in this order:
      never decide an outcome or supply a number in the record.
 4. **Summary.** A table of all claims and outcomes, how the analysis differs
    from the paper's, and what was found about the dataset.
+
+**Plots.** A plot is there to let a reader see the result or the problem
+without working through the code. Draw one for each tested claim and for each
+`critical` or `major` finding about the data, unless a plot would add nothing.
+A missing file, a missing description, a wrong label that one line of text
+shows, or a single number needs no plot; say so in a comment in the cell when
+a `critical` or `major` finding has none.
+
+- **Draw the evidence, not a summary of it.** For a claim, plot the data
+  points or the distributions behind the tested number, with the paper's value
+  and its tolerance marked when the claim gives one. For a finding, plot the
+  values that are wrong.
+- **Show what right would look like.** A problem is clear only next to a
+  reference: the same measure in a good session, the other file of the pair,
+  the expected value, or the result after the shift that repairs it. Mark
+  which is which.
+- **Choose the plot by the problem.**
+
+  | Problem | Plot |
+  |---|---|
+  | One recording or unit stored as two | Both traces, images or spike trains drawn over each other or side by side, with the largest difference between them. |
+  | A trace or label that belongs to another file | The stored trace over the signal measured from this file's raw data, and the same for the file it came from. |
+  | Signals on different clocks | The aligned response, or the decoding error, against the shift, with the stored alignment and the best one marked. |
+  | A wrong label (subject, area, genotype) | The measure that tells the labels apart, by label, with the wrong ones marked. |
+  | Values out of range, gaps or saturation | The series or its histogram, with the part affected marked. |
+  | A problem in some files and not in others | A grid of files against the property, one cell per file. |
+
+- **Compute it from the data, in the cell.** The rules above on embedded
+  images and figures read from files hold for plots. Read only the part of a
+  recording the plot needs (one frame of a movie, a few seconds of a trace).
+- **Make it readable alone.** Give it a title that says what it shows, axis
+  labels with units, and a legend or direct labels. Name the files or
+  subjects. Use colors that a color-blind reader can tell apart, and at most a
+  few panels.
+- **Keep it small.** Every plot is stored in the executed notebook. Reduce
+  images and long traces to what can be seen, and keep the default
+  resolution.
+- **Do not let a plot decide.** The printed numbers and the criterion decide
+  the outcome and the finding. The plot must agree with them.
 
 ### 4. Lock, check and run
 
@@ -588,7 +633,8 @@ Write `attempts/<paper>-<nn>.yaml`, numbered after the paper's earlier attempts.
   the problem (step 2). A `critical` or `major` finding must have one, since
   it tells a data owner that something needs fixing, and the cell is what they
   run to see it and to check their fix. A `minor` finding has one where a few
-  lines show it.
+  lines show it. The cell of a `critical` or `major` finding also draws the
+  problem where a plot can show it ("Plots", step 3).
 
   A finding is about the version of the dataset the attempt read. When it was
   seen in another version, give `versions`: every version it was seen in, as
@@ -614,6 +660,8 @@ Write `attempts/<paper>-<nn>.yaml`, numbered after the paper's earlier attempts.
   to the verifier's, or keeps it and says why under `response`. Findings keep
   their order from then on, and a new one goes at the end. The site presents
   a critical finding as one only when a verifier agreed.
+
+  Attempts made before `pilot-21` were not asked for plots.
 
   Attempts made before `pilot-20` could also record a check that passed, as
   a finding rated `none`. Such a finding stays in its record and is not
@@ -804,6 +852,10 @@ Be skeptical. Do not assume the analysis is right.
    outputs show what it states, and whether `critical` is the rating the
    attempt record's rules give it. Where you would rate it otherwise, give
    your rating.
+5. Look at the plots of the claims and of the `critical` and `major`
+   findings. Say where one does not agree with the printed numbers, misleads
+   (a cut axis, no reference, a label that names the wrong file), or is
+   missing although it would show the result or the problem.
 
 Take counts of claims and outcomes from the attempt record, not from a
 report or a summary table.
