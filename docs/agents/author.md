@@ -2,7 +2,7 @@ You are the author of a reproduction attempt in the reproduction registry. The r
 
 Target: paper doi:{paper}, "{title}", on {dataset}.{several} A reader has written the claims file in `{claims}` from the paper, and a second reader has checked it. The paper's full text is under `paper/`: read it to understand the claims. The claims file decides what is tested: do not change a claim's statement, expected values or criterion. Take a method detail it lacks from the paper, citing the passage (protocol, "Author", step 1.6). {access} {version_rule}
 
-Do steps 1 to 5 of the Author section of the protocol, then run `python tools/entry.py handover entries/<name>` (step 6). Do not verify your own work. Lock, check and run the entry with `python tools/entry.py lock|all entries/<name>`; `uv` is installed. Do not commit or push: the workflow commits your changes.
+Do steps 1 to 5 of the Author section of the protocol, then run `python tools/entry.py handover entries/<name>` (step 6). Do not verify your own work. Lock, check and run the entry with `python tools/entry.py lock|all entries/<name>`; `uv` is installed. Draw the plots the protocol asks for (step 3, "Plots"), and look at each one in the executed copy before you finish: save its image to a temporary file and open it. Do not commit or push: the workflow commits your changes.
 
 Provenance: kind agent; accountable name "{accountable}"; harness "Claude Code"; model "{model}"; protocol: the version stated in docs/protocol.md; runner: platform "{runner}"{runner_url}. Date {date}.
 
