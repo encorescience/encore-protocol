@@ -34,9 +34,16 @@ def test_a_revision_needs_the_verifiers_report():
         tool.fill("author-revise-1", "000207", "m")
 
 
-def test_proposals_are_found_from_the_record():
-    assert tool.proposals("001097") == ["fig2e-glm-behaviour-explains-little"]
-    assert tool.proposals("001453") == []
+def test_proposals_are_found_from_the_record(monkeypatch):
+    # A made-up record: a paper's latest attempt changes, and with it the claims that carry a proposal.
+    record = {"outcomes": [{"claim": "a", "outcome": "reproduced"},
+                           {"claim": "b", "outcome": "reproduced", "proposed": {"outcome": "not_reproduced", "reason": "r"}}]}
+    monkeypatch.setattr(tool, "attempt_of", lambda key: (record, REPO))
+    assert tool.proposals("a-paper") == ["b"]
+    monkeypatch.setattr(tool, "attempt_of", lambda key: ({"outcomes": record["outcomes"][:1]}, REPO))
+    assert tool.proposals("a-paper") == []
+    monkeypatch.setattr(tool, "attempt_of", lambda key: None)
+    assert tool.proposals("a-paper") == []
 
 
 def test_an_author_is_given_the_notes_the_papers_authors_sent(monkeypatch, tmp_path):

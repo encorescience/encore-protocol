@@ -25,19 +25,30 @@ def test_an_openneuro_dataset_is_named_by_its_accession_and_pinned_by_its_snapsh
     assert "{" in datasets.access(key) and "files(recursive: true)" in datasets.access(key)
 
 
-def test_openneuro_targets_are_bids_datasets_with_a_paper_in_pmc_and_checksums():
+def test_openneuro_targets_are_bids_datasets_with_a_readable_paper_and_checksums():
     from archives import ALL
+    from paper_match import PREPRINTS
     found = [t for t in datasets.targets() if t["archive"] == "openneuro"]
     assert len(found) >= 3 and ALL["openneuro"].stage is None and not ALL["openneuro"].secrets
     assert {m for t in found for m in t["modalities"]} >= {"eeg", "ieeg", "mri"}
     for t in found:
         assert t["data_standards"][0] == "BIDS" and len(t["git_commit"]) == 40, t["id"]
-        # A dataset may also name the preprint of its paper (OPENNEURO:ds004398).
-        assert any(p["pmcid"] and not p["preprint"] for p in t["papers"]), t["id"]
+        # The full text is read from PubMed Central, or from Europe PMC for a dataset whose paper is so far only a
+        # preprint (OPENNEURO:ds007806).
+        assert any(p["pmcid"] or p["doi"].startswith(PREPRINTS) for p in t["papers"]), t["id"]
         # participants.tsv is recommended by BIDS, not required, and some datasets have none (OPENNEURO:ds005233).
         assert any(f["path"] == "dataset_description.json" for f in t["files"]), t["id"]
         assert all(len(f.get("md5") or f.get("sha256") or f.get("git_sha1") or "") in (32, 40, 64)
                    for f in t["files"]), t["id"]
+
+
+@pytest.mark.parametrize("builder", ["build_openneuro_targets", "build_sparc_targets"])
+def test_a_builder_knows_both_biorxiv_prefixes(builder):
+    # bioRxiv and medRxiv DOIs begin with 10.64898 since 2025, with 10.1101 before.
+    import importlib
+    hosts = importlib.import_module(builder).PREPRINTS
+    assert "10.64898/2025.12.03.691778".startswith(hosts) and "10.1101/2024.10.11.617828".startswith(hosts)
+    assert not "10.1016/j.cub.2023.12.063".startswith(hosts)
 
 
 @pytest.mark.parametrize("text, expected", [
