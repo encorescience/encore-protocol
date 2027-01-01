@@ -41,7 +41,7 @@ PAPER_RELATIONS = ("IsDescribedBy", "IsReferencedBy", "IsSupplementTo", "IsDocum
 # DOIs that are not the paper: SPARC's own datasets, and protocols.io.
 NOT_PAPERS = ("10.26275/", "10.17504/")
 # Preprint servers: bioRxiv and medRxiv, Research Square, SSRN, Preprints.org, arXiv.
-PREPRINTS = ("10.1101/", "10.21203/", "10.2139/", "10.20944/", "10.48550/")
+PREPRINTS = ("10.1101/", "10.64898/", "10.21203/", "10.2139/", "10.20944/", "10.48550/")
 SDS_SHEETS = ("dataset_description", "subjects", "samples", "performances", "resources", "code_description")
 FILES_LISTED = 2000   # a dataset with more files lists only its top-level files and SDS sheets
 
