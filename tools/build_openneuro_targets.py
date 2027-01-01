@@ -45,6 +45,8 @@ QUERY = """query ($id: ID!, $tag: String!) {
     validation { errors warnings codeMessages { code } }
     files(recursive: true) { filename size annexed directory id urls } } }"""
 DOI = re.compile(r"10\.\d{4,9}/[^\s,;\"'<>\]\[]+")
+# Preprint servers: bioRxiv and medRxiv (10.1101, and 10.64898 since 2025), Research Square, SSRN, Preprints.org, arXiv.
+PREPRINTS = ("10.1101/", "10.64898/", "10.21203/", "10.2139/", "10.20944/", "10.48550/")
 FORMATS = {".nii": "NIfTI", ".nii.gz": "NIfTI", ".edf": "EDF", ".bdf": "BDF", ".set": "EEGLAB", ".fif": "FIF",
            ".vhdr": "BrainVision", ".nwb": "NWB", ".mefd": "MEF3", ".ds": "CTF", ".con": "KIT", ".snirf": "SNIRF",
            ".mat": "MATLAB", ".tsv": "TSV", ".csv": "CSV", ".json": "JSON", ".html": "HTML"}
@@ -145,7 +147,7 @@ def target(spec: str) -> dict:
     for d in dict.fromkeys(([paper] if paper else []) + found):
         pmc = europepmc(f'DOI:"{d}"')
         papers.append({"doi": d, "title": title_of(d), "relation": "given" if d == paper and d not in found else
-                       "metadata", "resource_type": "JournalArticle", "preprint": d.startswith("10.1101/"),
+                       "metadata", "resource_type": "JournalArticle", "preprint": d.startswith(PREPRINTS),
                        "pmid": pmc.get("pmid"), "pmcid": pmc.get("pmcid")})
     codes = sorted({c["code"] for c in (snap["validation"] or {}).get("codeMessages") or []})
     ext = lambda p: next((e for e in sorted(FORMATS, key=len, reverse=True) if p.lower().endswith(e)), "")
