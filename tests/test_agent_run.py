@@ -34,9 +34,14 @@ def test_a_revision_needs_the_verifiers_report():
         tool.fill("author-revise-1", "000207", "m")
 
 
-def test_proposals_are_found_from_the_record():
-    assert tool.proposals("001097") == ["fig2e-glm-behaviour-explains-little"]
-    assert tool.proposals("001453") == []
+def test_proposals_are_found_from_the_latest_record(monkeypatch, tmp_path):
+    first, second = tmp_path / "x-2020-01.yaml", tmp_path / "x-2020-02.yaml"
+    first.write_text("entry: x-2020\noutcomes:\n- {claim: a, outcome: reproduced, proposed: {outcome: blocked}}\n")
+    second.write_text("entry: x-2020\noutcomes:\n- {claim: a, outcome: reproduced}\n"
+                      "- {claim: b, outcome: reproduced, proposed: {outcome: blocked}}\n")
+    for records, expected in (([first], ["a"]), ([first, second], ["b"]), ([], [])):
+        monkeypatch.setattr(tool, "records_of", lambda key, records=records: records)
+        assert tool.proposals("x-2020") == expected
 
 
 def test_an_author_is_given_the_notes_the_papers_authors_sent(monkeypatch, tmp_path):

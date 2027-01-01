@@ -25,15 +25,15 @@ def test_an_openneuro_dataset_is_named_by_its_accession_and_pinned_by_its_snapsh
     assert "{" in datasets.access(key) and "files(recursive: true)" in datasets.access(key)
 
 
-def test_openneuro_targets_are_bids_datasets_with_a_paper_in_pmc_and_checksums():
+def test_openneuro_targets_are_bids_datasets_with_a_paper_and_checksums():
     from archives import ALL
     found = [t for t in datasets.targets() if t["archive"] == "openneuro"]
     assert len(found) >= 3 and ALL["openneuro"].stage is None and not ALL["openneuro"].secrets
     assert {m for t in found for m in t["modalities"]} >= {"eeg", "ieeg", "mri"}
     for t in found:
         assert t["data_standards"][0] == "BIDS" and len(t["git_commit"]) == 40, t["id"]
-        # A dataset may also name the preprint of its paper (OPENNEURO:ds004398).
-        assert any(p["pmcid"] and not p["preprint"] for p in t["papers"]), t["id"]
+        # The paper may be a preprint, in no PubMed Central record (OPENNEURO:ds008786).
+        assert t["papers"] and all(p["doi"] for p in t["papers"]), t["id"]
         # participants.tsv is recommended by BIDS, not required, and some datasets have none (OPENNEURO:ds005233).
         assert any(f["path"] == "dataset_description.json" for f in t["files"]), t["id"]
         assert all(len(f.get("md5") or f.get("sha256") or f.get("git_sha1") or "") in (32, 40, 64)
